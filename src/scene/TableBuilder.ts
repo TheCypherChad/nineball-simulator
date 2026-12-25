@@ -224,34 +224,58 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
     }
   }
 
-  // 5. 6 Pockets: Deep black wells, metal castings, clickable targets, and active highlight rings
+  // 5. 6 Pockets: Deep recessed wells, solid 3D outer rail castings (no floating rings!), clickable targets
   for (const pocket of table.pockets) {
-    const wellRadius = pocket.dropRadius * 1.05;
-    const wellGeo = track(new THREE.CylinderGeometry(wellRadius, wellRadius * 0.88, 0.14, 28));
+    const wellRadius = pocket.dropRadius * 1.02;
+
+    // Deep dark pocket cup below the slate bed
+    const wellGeo = track(
+      new THREE.CylinderGeometry(wellRadius, wellRadius * 0.85, 0.14, 28)
+    );
     const wellMesh = new THREE.Mesh(wellGeo, pocketWellMat);
-    wellMesh.position.set(pocket.dropX, -0.068, pocket.dropZ);
+    wellMesh.position.set(pocket.dropX, -0.072, pocket.dropZ);
     group.add(wellMesh);
 
-    // Dark slate pocket cutout disc flush with bed so pocket mouth looks truly hollow
-    const mouthDiscGeo = track(new THREE.CircleGeometry(wellRadius * 1.02, 28));
+    // Flush dark pocket hole cutout directly on the slate bed (y = 0.0007)
+    const mouthDiscGeo = track(new THREE.CircleGeometry(wellRadius * 0.96, 28));
     const mouthDisc = new THREE.Mesh(mouthDiscGeo, pocketWellMat);
     mouthDisc.rotation.x = -Math.PI / 2;
-    mouthDisc.position.set(pocket.dropX, 0.0008, pocket.dropZ);
+    mouthDisc.position.set(pocket.dropX, 0.0007, pocket.dropZ);
     group.add(mouthDisc);
 
-    // Outer gunmetal pocket casting collar behind the pocket
-    const collarOuterR = wellRadius + 0.048;
-    const collarGeo = track(
-      new THREE.RingGeometry(wellRadius * 0.96, collarOuterR, 28)
-    );
-    const collar = new THREE.Mesh(collarGeo, metalMat);
-    collar.rotation.x = -Math.PI / 2;
-    collar.position.set(pocket.dropX, railTopY + 0.001, pocket.dropZ);
-    group.add(collar);
+    // Solid 3D curved outer pocket casting wrapping ONLY the outer rim flush with the wooden rails
+    const ox = pocket.isCorner ? Math.sign(pocket.dropX) : 0;
+    const oz = Math.sign(pocket.dropZ);
+    const shapeAngle = Math.atan2(-oz, ox); // Maps world (ox, oz) into XY shape rotated by Rx(-90°)
+    const arcHalf = pocket.isCorner ? Math.PI * 0.56 : Math.PI * 0.48;
+    const innerR = wellRadius * 0.96;
+    const outerR = wellRadius + (pocket.isCorner ? 0.062 : 0.052);
 
-    // Subtle target pocket indicator ring (toggled for currently selected target pocket)
+    const castingShape = new THREE.Shape();
+    castingShape.absarc(0, 0, outerR, shapeAngle - arcHalf, shapeAngle + arcHalf, false);
+    castingShape.absarc(0, 0, innerR, shapeAngle + arcHalf, shapeAngle - arcHalf, true);
+    castingShape.closePath();
+
+    const castingGeo = track(
+      new THREE.ExtrudeGeometry(castingShape, {
+        depth: railH,
+        bevelEnabled: true,
+        bevelThickness: 0.003,
+        bevelSize: 0.003,
+        bevelSegments: 2,
+        curveSegments: 20,
+      })
+    );
+    const castingMesh = new THREE.Mesh(castingGeo, metalMat);
+    castingMesh.rotation.x = -Math.PI / 2;
+    castingMesh.position.set(pocket.dropX, railTopY - railH, pocket.dropZ);
+    castingMesh.castShadow = true;
+    castingMesh.receiveShadow = true;
+    group.add(castingMesh);
+
+    // Subtle target pocket indicator ring flush inside pocket mouth (only visible on active target pocket)
     const ringGeo = track(
-      new THREE.RingGeometry(wellRadius * 0.72, wellRadius * 0.95, 32)
+      new THREE.RingGeometry(wellRadius * 0.68, wellRadius * 0.9, 32)
     );
     const ringMat = track(
       new THREE.MeshBasicMaterial({
@@ -263,15 +287,17 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
     );
     const ringMesh = new THREE.Mesh(ringGeo, ringMat);
     ringMesh.rotation.x = -Math.PI / 2;
-    ringMesh.position.set(pocket.dropX, 0.0022, pocket.dropZ);
+    ringMesh.position.set(pocket.dropX, 0.0018, pocket.dropZ);
     group.add(ringMesh);
     pocketHighlightRings.set(pocket.id, ringMesh);
 
     // Clickable invisible cylinder for easy pocket selection on MacBook & Smartphone
-    const hitGeo = track(new THREE.CylinderGeometry(wellRadius * 1.6, wellRadius * 1.6, 0.08, 16));
+    const hitGeo = track(
+      new THREE.CylinderGeometry(wellRadius * 1.5, wellRadius * 1.5, 0.06, 16)
+    );
     const hitMat = track(new THREE.MeshBasicMaterial({ visible: false }));
     const hitMesh = new THREE.Mesh(hitGeo, hitMat);
-    hitMesh.position.set(pocket.dropX, 0.02, pocket.dropZ);
+    hitMesh.position.set(pocket.dropX, 0.015, pocket.dropZ);
     hitMesh.userData = { pocketId: pocket.id };
     group.add(hitMesh);
     pocketClickMeshes.push({ pocketId: pocket.id, mesh: hitMesh });

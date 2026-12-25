@@ -4,12 +4,14 @@ import {
   CameraMode,
   MAX_TIP_OFFSET_RATIO,
   PlayerProfile,
+  SHAFT_SPECS,
   ShaftType,
   standingEyeHeightAboveSlate,
 } from '../physics/constants';
-import { BallState, ShotEvents } from '../physics/engine';
+import { BallState, ShotEvents, ShotTracePoint } from '../physics/engine';
 import { PocketId, TableGeometry } from '../physics/geometry';
 import { AimAnalysis, BlindEvaluation } from '../aiming/aiming';
+import { PositionZoneWorld } from '../drills/drills';
 import { buildTable3D, BuiltTable3D } from './TableBuilder';
 import { buildCue3D, BuiltCue3D } from './CueBuilder';
 import { createBallTexture, createContactShadowTexture } from './textures';
@@ -27,6 +29,9 @@ export interface SceneRenderState {
   showGhostBall: boolean;
   showThrowLine: boolean;
   showCueAimLine: boolean;
+  showShaftGuides: boolean;
+  predictedCuePath: ShotTracePoint[] | null;
+  positionZone: PositionZoneWorld | null;
   aimAnalysis: AimAnalysis | null;
   blindEvaluation: BlindEvaluation | null;
   lastShotEvents: ShotEvents | null;
@@ -63,7 +68,7 @@ export class SceneManager {
   private cue3D: BuiltCue3D | null = null;
   private currentShaftType: ShaftType = 'wood';
 
-  // Aiming overlays
+  // Aiming & Training Overlays
   private overlayGroup: THREE.Group;
   private ghostBallMesh: THREE.Mesh;
   private ghostRingMesh: THREE.Mesh;
@@ -76,6 +81,11 @@ export class SceneManager {
   private blindUserLine: THREE.Line;
   private cueTraceLine: THREE.Line;
   private targetTraceLine: THREE.Line;
+  private shaftLeftLine: THREE.Line;
+  private shaftRightLine: THREE.Line;
+  private predictedCueLine: THREE.Line;
+  private posZoneDisc: THREE.Mesh;
+  private posZoneRing: THREE.Mesh;
 
   // Camera smooth state
   private currentCamPos = new THREE.Vector3(-0.9, 0.3, 0);
@@ -246,6 +256,37 @@ export class SceneManager {
     this.blindUserLine = this.createOverlayLine('#f43f5e', 0.95, false);
     this.cueTraceLine = this.createOverlayLine('#e0f2fe', 0.65, false);
     this.targetTraceLine = this.createOverlayLine('#fde047', 0.8, false);
+    this.shaftLeftLine = this.createOverlayLine('#fb923c', 0.82, true);
+    this.shaftRightLine = this.createOverlayLine('#fb923c', 0.82, true);
+    this.predictedCueLine = this.createOverlayLine('#2dd4bf', 0.85, true);
+
+    // 9-Ball Green Position Leave Zone on the cloth (unit radius = 1, scaled dynamically)
+    const pzDiscGeo = new THREE.CircleGeometry(1, 36);
+    const pzDiscMat = new THREE.MeshBasicMaterial({
+      color: '#10b981',
+      transparent: true,
+      opacity: 0.16,
+      depthWrite: false,
+    });
+    this.posZoneDisc = new THREE.Mesh(pzDiscGeo, pzDiscMat);
+    this.posZoneDisc.rotation.x = -Math.PI / 2;
+    this.posZoneDisc.position.y = 0.0014;
+    this.posZoneDisc.visible = false;
+    this.overlayGroup.add(this.posZoneDisc);
+
+    const pzRingGeo = new THREE.RingGeometry(0.94, 1.0, 36);
+    const pzRingMat = new THREE.MeshBasicMaterial({
+      color: '#34d399',
+      transparent: true,
+      opacity: 0.72,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    this.posZoneRing = new THREE.Mesh(pzRingGeo, pzRingMat);
+    this.posZoneRing.rotation.x = -Math.PI / 2;
+    this.posZoneRing.position.y = 0.0017;
+    this.posZoneRing.visible = false;
+    this.overlayGroup.add(this.posZoneRing);
 
     // 6. Build Initial Table
     this.rebuildTable(initialTable);
@@ -617,7 +658,83 @@ export class SceneManager {
       this.targetTraceLine.visible = false;
     }
 
-    // 5. Update Camera Rig (Body Height, Stance, Realistic FOV)
+    // 13mm McDermott Shaft-Edge Comparison Guides (parallel lines from left/right tip edges!)
+    if (
+      cueBall &&
+      state.showShaftGuides &&
+      !state.isSimulating &&
+      !state.editMode
+    ) {
+      const halfTip = SHAFT_SPECS[state.profile.shaftType].tipDiameter * 0.5;
+      const dx = Math.cos(state.aimAngle);
+      const dz = Math.sin(state.aimAngle);
+      const rx = -dz;
+      const rz = dx;
+      const projLen = analysis
+        ? Math.min(analysis.distanceCueToGhostM + 0.14, 2.2)
+        : 1.4;
+      const yShaft = BALL_RADIUS * 0.92;
+
+      this.updateLinePoints(
+        this.shaftLeftLine,
+        [
+          new THREE.Vector3(cueBall.x - rx * halfTip, yShaft, cueBall.z - rz * halfTip),
+          new THREE.Vector3(
+            cueBall.x + dx * projLen - rx * halfTip,
+            yShaft,
+            cueBall.z + dz * projLen - rz * halfTip
+          ),
+        ],
+        true
+      );
+      this.updateLinePoints(
+        this.shaftRightLine,
+        [
+          new THREE.Vector3(cueBall.x + rx * halfTip, yShaft, cueBall.z + rz * halfTip),
+          new THREE.Vector3(
+            cueBall.x + dx * projLen + rx * halfTip,
+            yShaft,
+            cueBall.z + dz * projLen + rz * halfTip
+          ),
+        ],
+        true
+      );
+    } else {
+      this.shaftLeftLine.visible = false;
+      this.shaftRightLine.visible = false;
+    }
+
+    // Predicted Cue-Ball Path Preview (shows Follow / Draw / English curve & rail rebound!)
+    if (
+      state.predictedCuePath &&
+      state.predictedCuePath.length >= 2 &&
+      !state.isSimulating &&
+      !state.editMode
+    ) {
+      this.updateLinePoints(
+        this.predictedCueLine,
+        state.predictedCuePath.map((p) => new THREE.Vector3(p.x, 0.0034, p.z)),
+        true
+      );
+    } else {
+      this.predictedCueLine.visible = false;
+    }
+
+    // 9-Ball Green Position Leave Zone on the cloth
+    if (state.positionZone && !state.editMode) {
+      this.posZoneDisc.visible = true;
+      this.posZoneDisc.position.set(state.positionZone.x, 0.0014, state.positionZone.z);
+      this.posZoneDisc.scale.set(state.positionZone.radius, state.positionZone.radius, 1);
+
+      this.posZoneRing.visible = true;
+      this.posZoneRing.position.set(state.positionZone.x, 0.0017, state.positionZone.z);
+      this.posZoneRing.scale.set(state.positionZone.radius, state.positionZone.radius, 1);
+    } else {
+      this.posZoneDisc.visible = false;
+      this.posZoneRing.visible = false;
+    }
+
+    // 5. Update Camera Rig (Body Height, Stance, Contact-Point View, Realistic FOV)
     const cameraMoved = this.updateCamera(state, deltaSec);
 
     // 6. On-demand Render: render immediately while animating/moving/changing, 0 GPU idle when static!
@@ -626,11 +743,18 @@ export class SceneManager {
       const b = state.balls[i];
       ballSig += `${b.id}:${b.x.toFixed(4)},${b.z.toFixed(4)},${b.pocketed ? b.dropProgress.toFixed(2) : 0}|`;
     }
+    const predLen = state.predictedCuePath?.length ?? 0;
+    const predLast =
+      predLen > 0
+        ? `${state.predictedCuePath![predLen - 1].x.toFixed(3)},${state.predictedCuePath![predLen - 1].z.toFixed(3)}`
+        : '';
     const sig =
       `${ballSig}#${state.aimAngle.toFixed(5)}#${state.cameraMode}#${this.standingOrbitYaw.toFixed(4)}` +
       `#${state.profile.heightCm},${state.profile.eyeHeightAboveCueCm},${state.profile.eyeDistanceBehindCueBallCm},${state.profile.eyeLateralOffsetMm},${state.profile.fovDeg},${state.profile.shaftType},${state.profile.showMeaslesDots}` +
       `#${state.tipX.toFixed(2)},${state.tipY.toFixed(2)},${state.elevationDeg},${state.cuePullback.toFixed(4)}` +
-      `#${state.cueVisible},${state.showGhostBall},${state.showThrowLine},${state.showCueAimLine},${state.editMode}` +
+      `#${state.cueVisible},${state.showGhostBall},${state.showThrowLine},${state.showCueAimLine},${state.showShaftGuides},${state.editMode}` +
+      `#${state.positionZone ? `${state.positionZone.x.toFixed(2)},${state.positionZone.z.toFixed(2)}` : ''}` +
+      `#${predLen}:${predLast}` +
       `#${state.aimAnalysis?.targetPocket.id ?? ''},${state.aimAnalysis?.targetBall.id ?? ''},${state.blindEvaluation?.diagnosis ?? ''}` +
       `#${state.lastShotEvents?.cuePath.length ?? 0}`;
 
@@ -694,6 +818,31 @@ export class SceneManager {
         : 0;
       targetLook.set(focusX, BALL_RADIUS, focusZ);
       targetFov = Math.max(44, state.profile.fovDeg + 4);
+    } else if (state.cameraMode === 'contact') {
+      // Pro Pre-Shot Contact-Point View: directly behind the Object Ball looking straight
+      // through the exact Contact Point & Ghost Ball into the center of the target pocket!
+      const pocket = state.aimAnalysis?.targetPocket ?? this.tableGeometry.pockets[2];
+      const obj = state.aimAnalysis?.targetBall ?? { x: 0.2, z: 0 };
+      const vx = pocket.aimX - obj.x;
+      const vz = pocket.aimZ - obj.z;
+      const vLen = Math.hypot(vx, vz) || 1;
+      const ux = vx / vLen;
+      const uz = vz / vLen;
+
+      // Crouch just behind the Ghost Ball along the pocket-to-object line
+      const backDist = 0.42;
+      targetPos.set(
+        obj.x - ux * backDist,
+        0.165,
+        obj.z - uz * backDist
+      );
+      // Look straight through the object ball contact point toward the pocket mouth
+      targetLook.set(
+        obj.x * 0.35 + pocket.aimX * 0.65,
+        BALL_RADIUS * 0.85,
+        obj.z * 0.35 + pocket.aimZ * 0.65
+      );
+      targetFov = 38;
     } else if (state.cameraMode === 'topdown') {
       const aspect = this.camera.aspect || 1.5;
       targetFov = 36;

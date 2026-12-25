@@ -8,6 +8,20 @@ export interface NormalizedBallPlacement {
   nz: number; // -1 (top rail) .. +1 (bottom rail)
 }
 
+export interface NormalizedPositionZone {
+  nx: number;
+  nz: number;
+  radiusM: number;
+  label?: string;
+}
+
+export interface PositionZoneWorld {
+  x: number;
+  z: number;
+  radius: number;
+  label?: string;
+}
+
 export interface DrillDefinition {
   id: string;
   name: string;
@@ -19,8 +33,19 @@ export interface DrillDefinition {
   targetBallId: number;
   recommendedSpeed: number; // m/s
   balls: NormalizedBallPlacement[];
+  positionZone?: NormalizedPositionZone;
   isCustom?: boolean;
 }
+
+export type RandomShotFilter = 'all' | 'medium' | 'thin' | 'long' | 'rail';
+
+export const RANDOM_FILTER_LABELS: Record<RandomShotFilter, string> = {
+  all: 'Alle Winkel',
+  medium: 'Mittel (15–35°)',
+  thin: 'Dünn (40–65°)',
+  long: 'Lange Bälle',
+  rail: 'Nah an Bande',
+};
 
 export const BUILTIN_DRILLS: DrillDefinition[] = [
   {
@@ -29,8 +54,8 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
     category: 'Schnitt',
     difficulty: 'Leicht',
     description:
-      'Der wichtigste Referenzwinkel im Pool: Exakter 1/2-Ball-Treffer ins rechte obere Eckloch.',
-    tip: 'Bei 30° Schnitt zielt deine Weiße genau auf die linke Außenkante der 1 – ideal zum Kalibrieren deines Auges.',
+      'Der wichtigste Referenzwinkel im Pool: Halber-Ball-Treffer ins rechte obere Eckloch mit Ablage-Zone in der Tischmitte.',
+    tip: 'Tipp: Schau erst mit Kamera „Kontakt“ (Taste 5) direkt vor die 1 Richtung Tasche, dann „Runter in den Stoß“!',
     targetPocketId: 'TR',
     targetBallId: 1,
     recommendedSpeed: 2.0,
@@ -38,6 +63,7 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
       { id: 0, nx: -0.35, nz: 0.12 },
       { id: 1, nx: 0.36, nz: -0.18 },
     ],
+    positionZone: { nx: 0.18, nz: 0.35, radiusM: 0.14, label: 'Ablage Mitte' },
   },
   {
     id: 'long-straight',
@@ -46,7 +72,7 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
     difficulty: 'Mittel',
     description:
       'Über fast die gesamte Tischlänge ins Eckloch. Entlarvt sofort jeden minimalen Zielfehler.',
-    tip: 'Schalte in den Blind-Modus und prüfe, ob du systematisch leicht links oder rechts daneben zielst.',
+    tip: 'Nutze leichten Tiefstoß (Stun), damit die Weiße sauber stehen bleibt und nicht mit in die Tasche läuft.',
     targetPocketId: 'TR',
     targetBallId: 9,
     recommendedSpeed: 2.2,
@@ -54,6 +80,7 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
       { id: 0, nx: -0.72, nz: 0.35 },
       { id: 9, nx: 0.32, nz: -0.35 },
     ],
+    positionZone: { nx: 0.15, nz: -0.22, radiusM: 0.15, label: 'Stun-Stop' },
   },
   {
     id: 'thin-corner-cut',
@@ -62,7 +89,7 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
     difficulty: 'Schwer',
     description:
       'Klassischer Fehlschuss im 9-Ball: dünner 1/4- bis 1/8-Ball-Treffer. Hier zeigt sich auch der Throw-Effekt deutlich.',
-    tip: 'Vergleiche den geometrischen Ghost Ball mit der gelben Throw-Linie bei langsamem vs. mittlerem Tempo!',
+    tip: 'Vergleiche den geometrischen Ghost Ball mit der gelben Throw-Linie – und teste den 13 mm Shaft-Vergleich!',
     targetPocketId: 'TR',
     targetBallId: 2,
     recommendedSpeed: 1.8,
@@ -70,6 +97,7 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
       { id: 0, nx: -0.25, nz: -0.58 },
       { id: 2, nx: 0.56, nz: -0.36 },
     ],
+    positionZone: { nx: 0.62, nz: 0.12, radiusM: 0.16, label: 'Ablage Fußbande' },
   },
   {
     id: 'side-pocket-cut',
@@ -77,8 +105,8 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
     category: 'Schnitt',
     difficulty: 'Mittel',
     description:
-      'Mittellöcher haben einen steilen Einlaufwinkel – schon kleine Ungenauigkeiten lassen den Ball an der Ecke klappern.',
-    tip: 'Wechsle kurz in die Taschen-Kamera (Taste 4), um zu sehen wie eng das Mittelloch aus diesem Winkel wirklich ist.',
+      'Mittellöcher haben einen engen Einlaufwinkel – schon kleine Ungenauigkeiten lassen den Ball an der Ecke klappern.',
+    tip: 'Prüfe erst in der Kontakt-View (Taste 5) den exakten Treffpunkt Richtung Mittelloch.',
     targetPocketId: 'TM',
     targetBallId: 3,
     recommendedSpeed: 1.7,
@@ -86,6 +114,7 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
       { id: 0, nx: -0.58, nz: 0.25 },
       { id: 3, nx: -0.14, nz: -0.38 },
     ],
+    positionZone: { nx: 0.22, nz: -0.12, radiusM: 0.15, label: 'Ablage Mitte' },
   },
   {
     id: 'rail-cut-shot',
@@ -94,7 +123,7 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
     difficulty: 'Schwer',
     description:
       'Die 4 liegt nur wenige Zentimeter vor der langen Bande – zu dick trifft die Bande, zu dünn verfehlt das Eckloch.',
-    tip: 'Nutze die Queue-View und prüfe mit dem Ghost Ball, wie knapp die Bande wirklich ist.',
+    tip: 'Nutze die Kontakt-View (Taste 5) um zu sehen, wie knapp die Bande wirklich am Ghost Ball liegt.',
     targetPocketId: 'TR',
     targetBallId: 4,
     recommendedSpeed: 1.9,
@@ -102,6 +131,7 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
       { id: 0, nx: -0.45, nz: 0.08 },
       { id: 4, nx: 0.28, nz: -0.86 },
     ],
+    positionZone: { nx: 0.35, nz: 0.05, radiusM: 0.16, label: 'Ablage Mitte' },
   },
   {
     id: 'back-angle-stretch',
@@ -118,6 +148,7 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
       { id: 0, nx: -0.52, nz: -0.42 },
       { id: 5, nx: 0.08, nz: -0.05 },
     ],
+    positionZone: { nx: 0.25, nz: -0.45, radiusM: 0.16, label: 'Ablage Oben' },
   },
   {
     id: 'nineball-out-789',
@@ -126,7 +157,7 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
     difficulty: 'Mittel',
     description:
       'Drei Bälle noch auf dem Tisch: 7 ins obere Eck, Ablage auf die 8, dann Matchball 9.',
-    tip: 'Nutze Nachlauf oder Rücklauf am Effet-Ball, um nach der 7 sauber auf die 8 zu stellen!',
+    tip: 'Schalte die Laufweg-Vorschau ein und nutze Nachlauf/Rücklauf am Effet-Ball für die perfekte Ablage auf die 8!',
     targetPocketId: 'TR',
     targetBallId: 7,
     recommendedSpeed: 2.1,
@@ -136,6 +167,7 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
       { id: 8, nx: 0.45, nz: 0.42 },
       { id: 9, nx: -0.48, nz: -0.46 },
     ],
+    positionZone: { nx: 0.12, nz: 0.22, radiusM: 0.15, label: 'Position auf 8' },
   },
   {
     id: 'stun-draw-lab',
@@ -143,8 +175,8 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
     category: 'Basis',
     difficulty: 'Leicht',
     description:
-      'Leichter 20°-Schnitt zum direkten Testen von Stun (90°-Linie), Nachlauf (Topspin) und Rücklauf (Draw).',
-    tip: 'Achte auf die roten Punkte der Weißen und die 90°-Tangentenlinie!',
+      'Leichter Schnitt zum direkten Testen von Stun (90°-Linie), Nachlauf (Topspin) und Rücklauf (Draw) in die Zielzone.',
+    tip: 'Verstelle den Treffpunkt an der Weißen und beobachte live die gekrümmte Laufweg-Vorschau!',
     targetPocketId: 'TR',
     targetBallId: 6,
     recommendedSpeed: 2.4,
@@ -152,12 +184,10 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
       { id: 0, nx: -0.22, nz: 0.02 },
       { id: 6, nx: 0.42, nz: -0.22 },
     ],
+    positionZone: { nx: -0.05, nz: 0.28, radiusM: 0.15, label: 'Draw-Zielzone' },
   },
 ];
 
-/**
- * Converts normalized drill coordinates (-1..+1) into safe SI meters inside the given 7ft or 9ft table.
- */
 export function instantiateDrillBalls(
   drill: DrillDefinition,
   table: TableGeometry
@@ -171,6 +201,151 @@ export function instantiateDrillBalls(
   );
 }
 
+export function instantiatePositionZone(
+  zone: NormalizedPositionZone | undefined,
+  table: TableGeometry
+): PositionZoneWorld | null {
+  if (!zone) return null;
+  const margin = BALL_RADIUS * 1.45;
+  const maxX = table.halfL - margin;
+  const maxZ = table.halfW - margin;
+  return {
+    x: zone.nx * maxX,
+    z: zone.nz * maxZ,
+    radius: zone.radiusM,
+    label: zone.label,
+  };
+}
+
+/**
+ * Generates a realistic, guaranteed-pottable random 9-Ball training shot matching the chosen filter,
+ * complete with a natural 9-Ball position zone for the cue ball!
+ */
+export function generateRandomShot(
+  table: TableGeometry,
+  filter: RandomShotFilter
+): {
+  balls: BallState[];
+  targetPocketId: PocketId;
+  targetBallId: number;
+  positionZone: PositionZoneWorld;
+  tip: string;
+} {
+  const margin = BALL_RADIUS * 2.1;
+  const maxX = table.halfL - margin;
+  const maxZ = table.halfW - margin;
+  const ballId = 1 + Math.floor(Math.random() * 9);
+
+  for (let attempt = 0; attempt < 160; attempt++) {
+    // Pick pocket (corner pockets weighted higher for rail/long shots)
+    const pockets =
+      filter === 'rail' || filter === 'long'
+        ? table.pockets.filter((p) => p.isCorner)
+        : table.pockets;
+    const pocket = pockets[Math.floor(Math.random() * pockets.length)];
+
+    // Generate object ball position
+    let ox: number;
+    let oz: number;
+    if (filter === 'rail') {
+      const topOrBottom = Math.random() > 0.5 ? -1 : 1;
+      oz = topOrBottom * (table.halfW - BALL_RADIUS * (1.55 + Math.random() * 1.6));
+      ox = (Math.random() * 1.4 - 0.7) * maxX;
+    } else {
+      ox = (Math.random() * 1.85 - 0.925) * maxX;
+      oz = (Math.random() * 1.8 - 0.9) * maxZ;
+    }
+
+    const toPx = pocket.aimX - ox;
+    const toPz = pocket.aimZ - oz;
+    const distOP = Math.hypot(toPx, toPz);
+    if (distOP < 0.24 || distOP > table.length * 0.92) continue;
+
+    // For side pockets, require reasonable approach angle (not razor sharp along rail)
+    if (!pocket.isCorner) {
+      const approachFromNormal = Math.abs(toPx) / distOP;
+      if (approachFromNormal > 0.72) continue;
+    }
+
+    const ux = toPx / distOP;
+    const uz = toPz / distOP;
+    const gx = ox - ux * 2 * BALL_RADIUS;
+    const gz = oz - uz * 2 * BALL_RADIUS;
+
+    // Ensure Ghost Ball sits comfortably inside the table rails
+    if (Math.abs(gx) > maxX || Math.abs(gz) > maxZ) continue;
+
+    // Pick desired cut angle range by filter
+    let minCut = 6;
+    let maxCut = 58;
+    if (filter === 'medium') {
+      minCut = 16;
+      maxCut = 36;
+    } else if (filter === 'thin') {
+      minCut = 40;
+      maxCut = 64;
+    } else if (filter === 'long') {
+      minCut = 2;
+      maxCut = 34;
+    } else if (filter === 'rail') {
+      minCut = 12;
+      maxCut = 48;
+    }
+
+    const cutDeg = minCut + Math.random() * (maxCut - minCut);
+    const cutSign = Math.random() > 0.5 ? 1 : -1;
+    const cutRad = (cutSign * cutDeg * Math.PI) / 180;
+
+    // Direction from Ghost Ball BACK to Cue Ball = rotated (-ux, -uz) by cutRad
+    const backX = -(ux * Math.cos(cutRad) - uz * Math.sin(cutRad));
+    const backZ = -(ux * Math.sin(cutRad) + uz * Math.cos(cutRad));
+
+    const minDistCG = filter === 'long' ? table.length * 0.48 : 0.34;
+    const maxDistCG = table.length * 0.78;
+    const distCG = minDistCG + Math.random() * (maxDistCG - minDistCG);
+
+    const cx = gx + backX * distCG;
+    const cz = gz + backZ * distCG;
+
+    if (Math.abs(cx) > maxX || Math.abs(cz) > maxZ) continue;
+    if (Math.hypot(cx - ox, cz - oz) < 0.25) continue;
+    if (filter === 'long' && distCG + distOP < table.length * 0.72) continue;
+
+    // Compute natural 9-Ball position zone off the 90° stun tangent line (~35-55 cm from ghost ball)
+    const cux = (gx - cx) / distCG;
+    const cuz = (gz - cz) / distCG;
+    const cross = cux * uz - cuz * ux;
+    const tanX = cross >= 0 ? uz : -uz;
+    const tanZ = cross >= 0 ? -ux : ux;
+    const zoneDist = 0.28 + Math.random() * 0.26;
+    const zx = Math.max(-maxX * 0.82, Math.min(maxX * 0.82, gx + tanX * zoneDist));
+    const zz = Math.max(-maxZ * 0.78, Math.min(maxZ * 0.78, gz + tanZ * zoneDist));
+
+    return {
+      balls: [createBall(0, cx, cz), createBall(ballId, ox, oz)],
+      targetPocketId: pocket.id,
+      targetBallId: ballId,
+      positionZone: {
+        x: zx,
+        z: zz,
+        radius: 0.15,
+        label: 'Ablage-Zone',
+      },
+      tip: `Zufallsstoß (${RANDOM_FILTER_LABELS[filter]}): ~${Math.round(cutDeg)}° Schnitt in ${pocket.label}.`,
+    };
+  }
+
+  // Fallback to classic drill if rare random loop misses
+  const fallback = BUILTIN_DRILLS[0];
+  return {
+    balls: instantiateDrillBalls(fallback, table),
+    targetPocketId: fallback.targetPocketId,
+    targetBallId: fallback.targetBallId,
+    positionZone: instantiatePositionZone(fallback.positionZone, table)!,
+    tip: fallback.tip,
+  };
+}
+
 /**
  * Creates a full official 9-Ball diamond rack on the foot spot (+L/4, 0) with cue ball behind head string.
  */
@@ -181,7 +356,6 @@ export function createFullNineBallRack(table: TableGeometry): BallState[] {
   const rowDx = d * Math.cos(Math.PI / 6);
   const colDz = d * 0.5;
 
-  // Diamond 9-Ball layout: 1 at apex, 9 in dead center
   const layout: Array<{ id: number; row: number; col: number }> = [
     { id: 1, row: 0, col: 0 },
     { id: 2, row: 1, col: -1 },
@@ -196,9 +370,7 @@ export function createFullNineBallRack(table: TableGeometry): BallState[] {
 
   const balls: BallState[] = [createBall(0, -table.halfL * 0.55, 0.05)];
   for (const item of layout) {
-    balls.push(
-      createBall(item.id, footX + item.row * rowDx, item.col * colDz)
-    );
+    balls.push(createBall(item.id, footX + item.row * rowDx, item.col * colDz));
   }
   return balls;
 }

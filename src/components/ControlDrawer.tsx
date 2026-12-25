@@ -6,6 +6,7 @@ import {
   Download,
   Plus,
   Share2,
+  Shuffle,
   Sliders,
   Target,
   Trash2,
@@ -25,7 +26,11 @@ import {
   TABLE_SPECS,
   TableSize,
 } from '../physics/constants';
-import { DrillDefinition } from '../drills/drills';
+import {
+  DrillDefinition,
+  RANDOM_FILTER_LABELS,
+  RandomShotFilter,
+} from '../drills/drills';
 import {
   exportFullBackupJson,
   importFullBackupJson,
@@ -38,10 +43,13 @@ interface ControlDrawerProps {
   open: boolean;
   initialTab?: DrawerTab;
   onClose: () => void;
-  // Drills
+  // Drills & Random Trainer
   builtinDrills: DrillDefinition[];
   customDrills: DrillDefinition[];
   activeDrillId: string | null;
+  randomFilter: RandomShotFilter;
+  onChangeRandomFilter: (f: RandomShotFilter) => void;
+  onGenerateRandomShot: (f?: RandomShotFilter) => void;
   onSelectDrill: (drill: DrillDefinition) => void;
   onLoadFullRack: () => void;
   onSaveCustomDrill: (name: string) => void;
@@ -72,6 +80,9 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
   builtinDrills,
   customDrills,
   activeDrillId,
+  randomFilter,
+  onChangeRandomFilter,
+  onGenerateRandomShot,
   onSelectDrill,
   onLoadFullRack,
   onSaveCustomDrill,
@@ -209,9 +220,50 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
 
         {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto p-4 space-y-4 touch-pan-y">
-          {/* TAB 1: DRILLS & SHARE */}
+          {/* TAB 1: DRILLS & RANDOM TRAINER */}
           {tab === 'drills' && (
             <>
+              {/* Endless Random Shot Trainer */}
+              <div className="p-3.5 rounded-xl bg-gradient-to-br from-emerald-500/15 to-sky-500/10 border border-emerald-400/35 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="text-xs font-bold text-white flex items-center gap-1.5">
+                      <Shuffle className="w-3.5 h-3.5 text-emerald-400" />
+                      Zufalls-Winkel-Trainer (Taste N)
+                    </div>
+                    <div className="text-[11px] text-slate-300">
+                      Immer neue Stöße + 9-Ball Ablage-Zone gegen Gewöhnungseffekt
+                    </div>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {(Object.keys(RANDOM_FILTER_LABELS) as RandomShotFilter[]).map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => onChangeRandomFilter(f)}
+                      className={`px-2 py-1 rounded-lg text-[10px] font-semibold border transition ${
+                        randomFilter === f
+                          ? 'bg-emerald-400 text-slate-950 border-emerald-300'
+                          : 'bg-slate-950/70 text-slate-300 border-slate-700 hover:border-slate-500'
+                      }`}
+                    >
+                      {RANDOM_FILTER_LABELS[f]}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onGenerateRandomShot(randomFilter);
+                    onClose();
+                  }}
+                  className="w-full py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-extrabold flex items-center justify-center gap-1.5 shadow transition"
+                >
+                  <Shuffle className="w-3.5 h-3.5" /> Neuen Zufallsstoß generieren
+                </button>
+              </div>
+
               {/* Quick Actions: Full 9-Ball Rack & Share Link */}
               <div className="grid grid-cols-2 gap-2">
                 <button
@@ -637,9 +689,11 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                 </div>
               </div>
 
-              {/* Realism Toggles */}
+              {/* Realism & Training Toggles */}
               <div className="p-3.5 rounded-xl bg-slate-900 border border-slate-800 space-y-2.5">
-                <div className="text-xs font-semibold text-white">Physik-Realismus</div>
+                <div className="text-xs font-semibold text-white">
+                  Physik, Hilfen &amp; Sound
+                </div>
                 {(
                   [
                     {
@@ -653,9 +707,29 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                       sub: 'Seiteneffet lenkt die Weiße je nach Oberteil ab',
                     },
                     {
+                      key: 'showShaftGuides',
+                      label: '13 mm Shaft-Kanten-Vergleich (Orange)',
+                      sub: 'Zeigt Oberteil-Kanten vs. Ghost Ball in der Queue-View',
+                    },
+                    {
+                      key: 'showCuePathPreview',
+                      label: 'Laufweg-Vorschau (9-Ball Ablage)',
+                      sub: 'Zeigt Kurve durch Nachlauf, Rücklauf & Effet vorab',
+                    },
+                    {
+                      key: 'showPositionZone',
+                      label: 'Grüne 9-Ball Ablage-Zone',
+                      sub: 'Trainiert gezielte Stellung der Weißen nach dem Treffer',
+                    },
+                    {
                       key: 'showMeaslesDots',
                       label: 'Rote Spin-Punkte (Aramith Pro-Cup)',
                       sub: 'Macht Nachlauf, Rücklauf & Effet direkt sichtbar',
+                    },
+                    {
+                      key: 'soundEnabled',
+                      label: 'Realistischer Billard-Sound',
+                      sub: 'Kugel-Klack, Banden-Ton & Taschen-Fallen',
                     },
                   ] as const
                 ).map(({ key, label, sub }) => (

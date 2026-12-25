@@ -286,12 +286,19 @@ function stepSingleBallMotion(b: BallState, dt: number): void {
   integrateQuaternion(b, dt);
 }
 
+export interface PhysicsSoundCallbacks {
+  onBallHit?: (impactSpeed: number) => void;
+  onRailHit?: (impactSpeed: number, isJaw: boolean) => void;
+  onPocketDrop?: (ballId: number) => void;
+}
+
 function resolveBallBallCollision(
   a: BallState,
   b: BallState,
   enableThrow: boolean,
   events?: ShotEvents,
-  trackedTargetId?: number | null
+  trackedTargetId?: number | null,
+  sound?: PhysicsSoundCallbacks
 ): boolean {
   const dx = b.x - a.x;
   const dz = b.z - a.z;
@@ -317,6 +324,10 @@ function resolveBallBallCollision(
   const vn = rvx * nx + rvz * nz;
   if (vn <= 0) return false;
 
+  if (vn > 0.08) {
+    sound?.onBallHit?.(vn);
+  }
+
   // Normal impulse (unit equal mass)
   const jn = ((1 + RESTITUTION_BALL) * vn) / 2;
   a.vx -= jn * nx;
@@ -327,18 +338,12 @@ function resolveBallBallCollision(
   // Tangential friction -> Collision-Induced Throw (CIT) & Spin-Induced Throw (SIT)
   if (enableThrow) {
     const R = BALL_RADIUS;
-    // Tangent unit vector in XZ plane: t = (-nz, nx)
     const tx = -nz;
     const tz = nx;
 
-    // Relative tangential surface velocity at contact point:
-    // At +R*n on A, omega_y x (+R*n) = -R*wy_A * t
-    // At -R*n on B, omega_y x (-R*n) = +R*wy_B * t
-    // Relative surface vel (A - B) along t: (vA - vB).t - R*(wy_A + wy_B)
     const vtRel = rvx * tx + rvz * tz - R * (a.wy + b.wy);
 
     const muBB = ballBallFriction(vn);
-    // Effective tangential impulse denominator for two identical solid spheres is 7/2
     const maxJt = muBB * jn;
     const jt = Math.max(-maxJt, Math.min(maxJt, (2 * vtRel) / 7));
 
@@ -347,8 +352,6 @@ function resolveBallBallCollision(
     b.vx += jt * tx;
     b.vz += jt * tz;
 
-    // Spin transfer around Y axis (conservation of angular momentum)
-    // Torque on A from -jt*t at +R*n gives + (5/(2R)) * jt around +Y
     const dWy = (5 * jt) / (2 * R);
     a.wy += dWy;
     b.wy += dWy;
@@ -374,7 +377,8 @@ function resolveBallBallCollision(
 function resolveCushionCollisions(
   b: BallState,
   table: TableGeometry,
-  events?: ShotEvents
+  events?: ShotEvents,
+  sound?: PhysicsSoundCallbacks
 ): void {
   const R = BALL_RADIUS;
 
@@ -399,22 +403,21 @@ function resolveCushionCollisions(
       const nx = dx / dist;
       const nz = dz / dist;
 
-      // Push out of cushion
       b.x = px + nx * R;
       b.z = pz + nz * R;
 
-      // Normal velocity (negative means moving into rail)
       const vn = b.vx * nx + b.vz * nz;
       if (vn < 0) {
+        if (-vn > 0.1) {
+          sound?.onRailHit?.(-vn, seg.isJaw);
+        }
+
         const jn = -(1 + RESTITUTION_CUSHION) * vn;
         b.vx += jn * nx;
         b.vz += jn * nz;
 
-        // Cushion tangential friction & running/reverse english
         const tx = -nz;
         const tz = nx;
-        // Contact point on ball is -R*n.
-        // Surface velocity from wy at -R*n: (0, wy, 0) x (-R*nx, 0, -R*nz) = (-R*wy*nz, 0, R*wy*nx) = +R*wy*t
         const vtSurface = b.vx * tx + b.vz * tz + R * b.wy;
         const maxJt = MU_CUSHION * jn;
         const jt = Math.max(-maxJt, Math.min(maxJt, (2 * vtSurface) / 7));
@@ -423,7 +426,6 @@ function resolveCushionCollisions(
         b.vz -= jt * tz;
         b.wy -= (5 * jt) / (2 * R);
 
-        // Dampen perpendicular rolling spin slightly on rail bounce
         b.wx *= 0.85;
         b.wz *= 0.85;
 
@@ -439,7 +441,8 @@ function resolveCushionCollisions(
 function checkPockets(
   b: BallState,
   table: TableGeometry,
-  events?: ShotEvents
+  events?: ShotEvents,
+  sound?: PhysicsSoundCallbacks
 ): void {
   if (b.pocketed) return;
 
@@ -456,9 +459,10 @@ function checkPockets(
       b.wx = 0;
       b.wy = 0;
       b.wz = 0;
-      // Pull toward pocket center slightly for clean visual drop
       b.x = b.x * 0.45 + p.dropX * 0.55;
       b.z = b.z * 0.45 + p.dropZ * 0.55;
+
+      sound?.onPocketDrop?.(b.id);
 
       if (events) {
         if (b.id === 0) {
@@ -481,7 +485,8 @@ export function stepPhysics(
   deltaSec: number,
   enableThrow: boolean,
   events?: ShotEvents,
-  trackedTargetId?: number | null
+  trackedTargetId?: number | null,
+  sound?: PhysicsSoundCallbacks
 ): void {
   const clampedDelta = Math.min(deltaSec, 0.05);
   const steps = Math.max(1, Math.round(clampedDelta / PHYSICS_SUBSTEP));
@@ -492,7 +497,6 @@ export function stepPhysics(
       stepSingleBallMotion(balls[i], dt);
     }
 
-    // Ball-to-ball collisions (2 solver passes for tight clusters / racks)
     for (let pass = 0; pass < 2; pass++) {
       for (let i = 0; i < balls.length; i++) {
         if (balls[i].pocketed) continue;
@@ -503,18 +507,18 @@ export function stepPhysics(
             balls[j],
             enableThrow,
             events,
-            trackedTargetId
+            trackedTargetId,
+            sound
           );
         }
       }
     }
 
-    // Cushions & pockets
     for (let i = 0; i < balls.length; i++) {
       if (balls[i].pocketed) continue;
-      checkPockets(balls[i], table, events);
+      checkPockets(balls[i], table, events, sound);
       if (!balls[i].pocketed) {
-        resolveCushionCollisions(balls[i], table, events);
+        resolveCushionCollisions(balls[i], table, events, sound);
       }
     }
   }

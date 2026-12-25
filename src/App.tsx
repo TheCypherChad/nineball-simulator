@@ -8,8 +8,12 @@ import {
   Menu,
   Move,
   Play,
+  Rewind,
   RotateCcw,
+  Shuffle,
   Sparkles,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import {
   BALL_RADIUS,
@@ -27,6 +31,8 @@ import {
   createBall,
   createEmptyShotEvents,
   ShotEvents,
+  ShotInput,
+  simulateShotHeadless,
   stepPhysics,
   strikeCueBall,
 } from './physics/engine';
@@ -41,7 +47,11 @@ import {
   BUILTIN_DRILLS,
   createFullNineBallRack,
   DrillDefinition,
+  generateRandomShot,
   instantiateDrillBalls,
+  instantiatePositionZone,
+  PositionZoneWorld,
+  RandomShotFilter,
 } from './drills/drills';
 import {
   decodeShotFromHash,
@@ -57,13 +67,21 @@ import {
   saveTablePrefs,
   TrainingStats,
 } from './store/storage';
+import { soundEngine } from './audio/sound';
 import { SceneManager } from './scene/SceneManager';
 import { FineAimWheel } from './components/FineAimWheel';
 import { CueBallPad } from './components/CueBallPad';
 import { ControlDrawer } from './components/ControlDrawer';
+import { PullStrokeControl } from './components/PullStrokeControl';
+
+interface SavedReplay {
+  initialBalls: BallState[];
+  shot: ShotInput;
+  targetBallId: number | null;
+}
 
 export function App() {
-  // Persisted Preferences (defaults: 7ft, 185 cm, Standard Wood Shaft)
+  // Persisted Preferences (defaults: 7ft, 4.5" Brunswick, 185 cm, McDermott Lucky L10)
   const [profile, setProfile] = useState<PlayerProfile>(() => loadProfile());
   const [tablePrefs, setTablePrefs] = useState(() => loadTablePrefs());
   const [customDrills, setCustomDrills] = useState<DrillDefinition[]>(() =>
@@ -76,16 +94,25 @@ export function App() {
     [tablePrefs.tableSize, tablePrefs.pocketDifficulty]
   );
 
-  // Active Drill & Ball State
+  // Sync audio mute state with profile
+  useEffect(() => {
+    soundEngine.setMuted(!profile.soundEnabled);
+  }, [profile.soundEnabled]);
+
+  // Active Drill, Random Filter, Ball State & 9-Ball Position Zone
   const [activeDrillId, setActiveDrillId] = useState<string | null>(
     BUILTIN_DRILLS[0].id
   );
+  const [randomFilter, setRandomFilter] = useState<RandomShotFilter>('all');
   const [activeTip, setActiveTip] = useState<string>(BUILTIN_DRILLS[0].tip);
   const [balls, setBalls] = useState<BallState[]>(() =>
     instantiateDrillBalls(BUILTIN_DRILLS[0], tableGeometry)
   );
   const [resetSnapshot, setResetSnapshot] = useState<BallState[]>(() =>
     instantiateDrillBalls(BUILTIN_DRILLS[0], tableGeometry)
+  );
+  const [positionZone, setPositionZone] = useState<PositionZoneWorld | null>(() =>
+    instantiatePositionZone(BUILTIN_DRILLS[0].positionZone, tableGeometry)
   );
 
   // Aiming, Camera & Mode State
@@ -106,11 +133,13 @@ export function App() {
   const [tipY, setTipY] = useState(0);
   const [elevationDeg, setElevationDeg] = useState(2);
 
-  // Interactive UI Panels & Feedback
+  // Interactive UI Panels, Slow-Mo Replay & Feedback
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [cuePadOpen, setCuePadOpen] = useState(false);
   const [editMode, setEditMode] = useState(false);
   const [isSimulating, setIsSimulating] = useState(false);
+  const [isReplaying, setIsReplaying] = useState(false);
+  const [hasReplay, setHasReplay] = useState(false);
   const [blindEval, setBlindEval] = useState<BlindEvaluation | null>(null);
   const [lastShotEvents, setLastShotEvents] = useState<ShotEvents | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -120,24 +149,30 @@ export function App() {
   const sceneRef = useRef<SceneManager | null>(null);
   const ballsRef = useRef<BallState[]>(balls);
   const simRunningRef = useRef(false);
+  const timeScaleRef = useRef(1.0); // 1.0 normal, 0.25 slow-mo replay!
+  const isReplayRunRef = useRef(false);
+  const lastReplayRef = useRef<SavedReplay | null>(null);
+  const manualPullbackRef = useRef(0); // 0 .. 0.28 m live pullback from PullStrokeControl
   const shotEventsRef = useRef<ShotEvents | null>(null);
   const strokeAnimRef = useRef<{
     phase: 'idle' | 'pullback' | 'forward';
     progress: number;
     pendingSpeed: number;
-  }>({ phase: 'idle', progress: 0, pendingSpeed: 2.0 });
+    startPullback: number;
+  }>({ phase: 'idle', progress: 0, pendingSpeed: 2.0, startPullback: 0.24 });
   const preShotContextRef = useRef<{
     cutAngleDeg: number;
     targetBallId: number | null;
     wasBlind: boolean;
     blindEval: BlindEvaluation | null;
+    positionZone: PositionZoneWorld | null;
   } | null>(null);
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
     setTimeout(() => {
       setToastMsg((cur) => (cur === msg ? null : cur));
-    }, 2800);
+    }, 3200);
   }, []);
 
   // Compute live Target & Ghost-Ball / Fractional / Throw Analysis
@@ -185,7 +220,39 @@ export function App() {
     );
   }, [balls, tableGeometry, targetBall, targetPocket, shotPreviewOptions]);
 
-  // Helper to point cue reasonably toward target ball (slightly offset in Blind mode so user must aim!)
+  // Live Predicted Cue-Ball Path Preview (in Learn mode when enabled)
+  const predictedCuePath = useMemo(() => {
+    if (
+      trainingMode !== 'learn' ||
+      !profile.showCuePathPreview ||
+      isSimulating ||
+      editMode
+    ) {
+      return null;
+    }
+    const cue = balls.find((b) => b.id === 0 && !b.pocketed);
+    if (!cue) return null;
+    const sim = simulateShotHeadless(
+      balls,
+      tableGeometry,
+      { ...shotPreviewOptions, aimAngle },
+      targetBall?.id ?? null,
+      2.2
+    );
+    return sim.events.cuePath.length >= 2 ? sim.events.cuePath : null;
+  }, [
+    trainingMode,
+    profile.showCuePathPreview,
+    isSimulating,
+    editMode,
+    balls,
+    tableGeometry,
+    shotPreviewOptions,
+    aimAngle,
+    targetBall,
+  ]);
+
+  // Helper to point cue toward target ball (offset in Blind mode so user actively aims!)
   const orientAimTowardTarget = useCallback(
     (
       nextBalls: BallState[],
@@ -206,8 +273,8 @@ export function App() {
 
       const directToBall = Math.atan2(tb.z - cue.z, tb.x - cue.x);
       if (mode === 'blind') {
-        // Start slightly off the true Ghost Ball so the player actively aims by eye
-        const randomOffsetDeg = (Math.random() > 0.5 ? 1 : -1) * (3.2 + Math.random() * 3.8);
+        const randomOffsetDeg =
+          (Math.random() > 0.5 ? 1 : -1) * (3.2 + Math.random() * 3.8);
         setAimAngle(normalizeAngle(directToBall + (randomOffsetDeg * Math.PI) / 180));
       } else if (tp) {
         const analysis = computeAimAnalysis(nextBalls, tGeom, tb, tp, {
@@ -227,7 +294,7 @@ export function App() {
     [profile.shaftType]
   );
 
-  // Initialize from URL hash share link (MacBook <-> Smartphone!) or initial drill
+  // Initialize from URL hash share link or default drill
   useEffect(() => {
     const shared = decodeShotFromHash();
     if (shared) {
@@ -244,8 +311,7 @@ export function App() {
         description: 'Über Link geteilte Tischlage',
         tip: 'Geteilter Problemstoß geladen – drücke R zum Wiederholen.',
         targetPocketId: shared.targetPocketId,
-        targetBallId:
-          shared.balls.find((b) => b.id > 0)?.id ?? 1,
+        targetBallId: shared.balls.find((b) => b.id > 0)?.id ?? 1,
         recommendedSpeed: 2.0,
         balls: shared.balls,
       };
@@ -253,6 +319,7 @@ export function App() {
       ballsRef.current = spawned;
       setBalls(spawned);
       setResetSnapshot(cloneBalls(spawned));
+      setPositionZone(null);
       setActiveDrillId('shared-shot');
       setLockedPocketId(shared.targetPocketId);
       setPreferredBallId(fakeDrill.targetBallId);
@@ -277,10 +344,9 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Sync SceneManager table when 7ft/9ft or pocket tightness changes
+  // Sync SceneManager table when 7ft/9ft or pocket cut changes
   useEffect(() => {
     sceneRef.current?.rebuildTable(tableGeometry);
-    // Keep existing balls safely inside new table bounds (e.g. 9ft -> 7ft switch)
     const margin = BALL_RADIUS * 1.3;
     const maxX = tableGeometry.halfL - margin;
     const maxZ = tableGeometry.halfW - margin;
@@ -296,9 +362,18 @@ export function App() {
     ballsRef.current = clamped;
     setBalls(cloneBalls(clamped));
     setResetSnapshot(cloneBalls(clamped));
+    setPositionZone((prev) =>
+      prev
+        ? {
+            ...prev,
+            x: Math.max(-maxX * 0.85, Math.min(maxX * 0.85, prev.x)),
+            z: Math.max(-maxZ * 0.85, Math.min(maxZ * 0.85, prev.z)),
+          }
+        : null
+    );
   }, [tableGeometry]);
 
-  // Keep latest React state readable by the 60fps animation loop without recreating SceneManager
+  // Keep latest React state readable inside 60fps loop
   const renderStateRef = useRef({
     aimAngle,
     cameraMode,
@@ -311,6 +386,8 @@ export function App() {
     aimAnalysis,
     blindEval,
     lastShotEvents,
+    predictedCuePath,
+    positionZone,
     isSimulating,
     editMode,
   });
@@ -327,6 +404,8 @@ export function App() {
     aimAnalysis,
     blindEval,
     lastShotEvents,
+    predictedCuePath,
+    positionZone,
     isSimulating,
     editMode,
   };
@@ -345,7 +424,6 @@ export function App() {
         Math.min(tableGeometry.halfW - margin, rawZ)
       );
 
-      // Prevent overlapping other balls
       const next = ballsRef.current.map((b) => ({ ...b }));
       const moving = next.find((b) => b.id === ballId);
       if (!moving) return;
@@ -379,7 +457,7 @@ export function App() {
     [tableGeometry]
   );
 
-  // Mount Three.js SceneManager & 60fps Simulation Loop
+  // Mount Three.js SceneManager & 60fps Simulation Loop (with 0.25x Replay & Web Audio!)
   useEffect(() => {
     const host = canvasHostRef.current;
     if (!host) return;
@@ -403,6 +481,12 @@ export function App() {
     });
     sceneRef.current = mgr;
 
+    const soundCallbacks = {
+      onBallHit: (v: number) => soundEngine.playBallHit(v),
+      onRailHit: (v: number, isJaw: boolean) => soundEngine.playRailHit(v, isJaw),
+      onPocketDrop: () => soundEngine.playPocketDrop(),
+    };
+
     let lastTime = performance.now();
     let frameId = 0;
 
@@ -411,25 +495,26 @@ export function App() {
       lastTime = now;
       const rs = renderStateRef.current;
 
-      // 1. Animate Cue Stick Stroke (pullback -> forward strike)
-      let cuePullback = 0;
+      // 1. Animate Cue Stick Stroke (manual pullback OR automatic pullback -> forward strike)
+      let cuePullback = manualPullbackRef.current;
       const anim = strokeAnimRef.current;
       if (anim.phase === 'pullback') {
-        anim.progress += dt * 4.2;
-        cuePullback = Math.min(1, anim.progress) * 0.24;
+        anim.progress += dt * 4.5;
+        cuePullback = Math.min(1, anim.progress) * anim.startPullback;
         if (anim.progress >= 1) {
           anim.phase = 'forward';
           anim.progress = 0;
         }
       } else if (anim.phase === 'forward') {
-        anim.progress += dt * 11.5;
-        cuePullback = (1 - Math.min(1, anim.progress)) * 0.24 - Math.min(1, anim.progress) * 0.04;
+        anim.progress += dt * 12.5;
+        cuePullback =
+          (1 - Math.min(1, anim.progress)) * anim.startPullback -
+          Math.min(1, anim.progress) * 0.04;
         if (anim.progress >= 1) {
           anim.phase = 'idle';
           anim.progress = 0;
           cuePullback = 0;
 
-          // Execute physical cue strike!
           const cue = ballsRef.current.find((b) => b.id === 0 && !b.pocketed);
           if (cue) {
             const ev = createEmptyShotEvents();
@@ -439,7 +524,7 @@ export function App() {
             if (tgt) ev.targetPath.push({ x: tgt.x, z: tgt.z });
             shotEventsRef.current = ev;
 
-            strikeCueBall(cue, {
+            const strikeInput: ShotInput = {
               aimAngle: rs.aimAngle,
               speed: anim.pendingSpeed,
               tipX: rs.tipX,
@@ -448,78 +533,110 @@ export function App() {
               shaftType: rs.profile.shaftType,
               enableThrow: rs.profile.enableThrow,
               enableSquirt: rs.profile.enableSquirt,
-            });
+            };
+
+            // Save deterministic replay snapshot before striking
+            if (!isReplayRunRef.current) {
+              lastReplayRef.current = {
+                initialBalls: cloneBalls(ballsRef.current),
+                shot: strikeInput,
+                targetBallId: tId,
+              };
+              setHasReplay(true);
+            }
+
+            soundEngine.playCueStrike(strikeInput.speed);
+            strikeCueBall(cue, strikeInput);
             simRunningRef.current = true;
           }
         }
       }
 
-      // 2. Advance 480Hz Physics while balls are in motion
+      // 2. Advance 480Hz Physics (supports 1.0x real-time AND 0.25x slow-motion replay!)
       if (simRunningRef.current) {
         stepPhysics(
           ballsRef.current,
           tableGeometry,
-          dt,
+          dt * timeScaleRef.current,
           rs.profile.enableThrow,
           shotEventsRef.current ?? undefined,
-          preShotContextRef.current?.targetBallId ?? null
+          preShotContextRef.current?.targetBallId ?? null,
+          soundCallbacks
         );
 
         if (!areBallsMoving(ballsRef.current)) {
           simRunningRef.current = false;
+          const wasReplay = isReplayRunRef.current;
+          isReplayRunRef.current = false;
+          timeScaleRef.current = 1.0;
+
           const finishedBalls = cloneBalls(ballsRef.current);
           const finishedEvents = shotEventsRef.current;
 
           setIsSimulating(false);
+          setIsReplaying(false);
           setBalls(finishedBalls);
           setLastShotEvents(finishedEvents);
 
-          // Record training statistics & shot feedback
-          const ctx = preShotContextRef.current;
-          if (ctx && finishedEvents) {
-            const pottedTarget =
-              ctx.targetBallId !== null &&
-              finishedEvents.pocketedIds.includes(ctx.targetBallId) &&
-              !finishedEvents.cueScratched;
+          if (wasReplay) {
+            showToast('Zeitlupe-Replay beendet.');
+          } else {
+            const ctx = preShotContextRef.current;
+            if (ctx && finishedEvents) {
+              const pottedTarget =
+                ctx.targetBallId !== null &&
+                finishedEvents.pocketedIds.includes(ctx.targetBallId) &&
+                !finishedEvents.cueScratched;
 
-            setStats((prev) => {
-              const next = structuredClone(prev);
-              next.totalShots += 1;
-              if (pottedTarget) {
-                next.pottedShots += 1;
-                next.currentStreak += 1;
-                next.bestStreak = Math.max(next.bestStreak, next.currentStreak);
-              } else {
-                next.currentStreak = 0;
+              setStats((prev) => {
+                const next = structuredClone(prev);
+                next.totalShots += 1;
+                if (pottedTarget) {
+                  next.pottedShots += 1;
+                  next.currentStreak += 1;
+                  next.bestStreak = Math.max(next.bestStreak, next.currentStreak);
+                } else {
+                  next.currentStreak = 0;
+                }
+
+                const bucket = getAngleBucket(ctx.cutAngleDeg);
+                next.byAngle[bucket].attempts += 1;
+                if (pottedTarget) next.byAngle[bucket].potted += 1;
+
+                if (ctx.wasBlind && ctx.blindEval) {
+                  next.blindAttempts += 1;
+                  next.totalBlindErrorDeg += ctx.blindEval.absAngleErrorDeg;
+                  next.byAngle[bucket].totalErrorDeg +=
+                    ctx.blindEval.absAngleErrorDeg;
+                  if (ctx.blindEval.grade === 'perfect') next.blindPerfect += 1;
+                  else if (ctx.blindEval.grade === 'good') next.blindGood += 1;
+                }
+                saveStats(next);
+                return next;
+              });
+
+              const finalCue = finishedBalls.find((b) => b.id === 0);
+              const zone = ctx.positionZone;
+              const landedInZone =
+                Boolean(zone && finalCue && !finalCue.pocketed) &&
+                Math.hypot(finalCue!.x - zone!.x, finalCue!.z - zone!.z) <=
+                  zone!.radius;
+
+              if (finishedEvents.cueScratched) {
+                showToast('Foul! Die Weiße ist gefallen – Taste R für Reset.');
+              } else if (pottedTarget && landedInZone) {
+                showToast('Sauber versenkt + perfekte 9-Ball-Ablage in der Zielzone!');
+              } else if (pottedTarget) {
+                showToast(
+                  finishedEvents.jawHits > 0
+                    ? 'Versenkt (über die Taschenecke)!'
+                    : 'Sauber versenkt!'
+                );
+              } else if (finishedEvents.jawHits > 0) {
+                showToast('An der Taschenecke geklappert – schau dir das 0,25× Replay an!');
+              } else if (finishedEvents.firstHitBallId === null) {
+                showToast('Objektball verfehlt – probier das 0,25× Replay oder Reset (R).');
               }
-
-              const bucket = getAngleBucket(ctx.cutAngleDeg);
-              next.byAngle[bucket].attempts += 1;
-              if (pottedTarget) next.byAngle[bucket].potted += 1;
-
-              if (ctx.wasBlind && ctx.blindEval) {
-                next.blindAttempts += 1;
-                next.totalBlindErrorDeg += ctx.blindEval.absAngleErrorDeg;
-                next.byAngle[bucket].totalErrorDeg += ctx.blindEval.absAngleErrorDeg;
-                if (ctx.blindEval.grade === 'perfect') next.blindPerfect += 1;
-                else if (ctx.blindEval.grade === 'good') next.blindGood += 1;
-              }
-              saveStats(next);
-              return next;
-            });
-
-            if (finishedEvents.cueScratched) {
-              showToast('Foul! Die Weiße ist gefallen – drücke R zum Wiederholen.');
-            } else if (pottedTarget) {
-              showToast(
-                finishedEvents.jawHits > 0
-                  ? 'Versenkt (über die Taschenecke)!'
-                  : 'Sauber versenkt!'
-              );
-            } else if (finishedEvents.jawHits > 0) {
-              showToast('An der Taschenecke geklappert – fast drin!');
-            } else if (finishedEvents.firstHitBallId === null) {
-              showToast('Objektball komplett verfehlt.');
             }
           }
         }
@@ -546,6 +663,12 @@ export function App() {
                 : false,
           showThrowLine: rs.trainingMode !== 'free',
           showCueAimLine: !inBlindUnrevealed && rs.trainingMode !== 'free',
+          showShaftGuides:
+            rs.profile.showShaftGuides &&
+            !inBlindUnrevealed &&
+            rs.trainingMode !== 'free',
+          predictedCuePath: rs.predictedCuePath,
+          positionZone: rs.profile.showPositionZone ? rs.positionZone : null,
           aimAnalysis: rs.aimAnalysis,
           blindEvaluation: rs.blindEval,
           lastShotEvents: rs.lastShotEvents,
@@ -567,55 +690,109 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [handleMoveBall]);
 
-  // Execute Shot
-  const handleShoot = useCallback(() => {
-    if (isSimulating || editMode || strokeAnimRef.current.phase !== 'idle') return;
-    const cue = ballsRef.current.find((b) => b.id === 0 && !b.pocketed);
-    if (!cue) {
-      showToast('Die Weiße ist nicht auf dem Tisch – bitte Reset (R) drücken.');
-      return;
-    }
+  // Execute Shot (either via button/Space OR direct Pull-Back release!)
+  const fireShotWithSpeed = useCallback(
+    (speedToUse: number, alreadyPulledBack: boolean) => {
+      if (isSimulating || editMode || strokeAnimRef.current.phase !== 'idle') return;
+      const cue = ballsRef.current.find((b) => b.id === 0 && !b.pocketed);
+      if (!cue) {
+        showToast('Die Weiße ist nicht auf dem Tisch – bitte Reset (R) drücken.');
+        return;
+      }
 
-    // Evaluate blind aim right before striking if in Blind mode!
-    let computedBlind: BlindEvaluation | null = blindEval;
-    if (trainingMode === 'blind' && aimAnalysis) {
-      computedBlind = evaluateBlindAim(
-        ballsRef.current,
-        tableGeometry,
-        aimAnalysis,
-        aimAngle,
-        shotPreviewOptions
-      );
-      setBlindEval(computedBlind);
-    }
+      let computedBlind: BlindEvaluation | null = blindEval;
+      if (trainingMode === 'blind' && aimAnalysis) {
+        computedBlind = evaluateBlindAim(
+          ballsRef.current,
+          tableGeometry,
+          aimAnalysis,
+          aimAngle,
+          { ...shotPreviewOptions, speed: speedToUse }
+        );
+        setBlindEval(computedBlind);
+      }
+
+      preShotContextRef.current = {
+        cutAngleDeg: aimAnalysis?.fraction.cutAngleDeg ?? 0,
+        targetBallId: aimAnalysis?.targetBall.id ?? null,
+        wasBlind: trainingMode === 'blind',
+        blindEval: computedBlind,
+        positionZone: profile.showPositionZone ? positionZone : null,
+      };
+
+      timeScaleRef.current = 1.0;
+      isReplayRunRef.current = false;
+      setCuePadOpen(false);
+      setLastShotEvents(null);
+      setIsSimulating(true);
+      setIsReplaying(false);
+
+      const pullbackDist = 0.08 + ((speedToUse - 0.5) / 5.0) * 0.2;
+      strokeAnimRef.current = {
+        phase: alreadyPulledBack ? 'forward' : 'pullback',
+        progress: 0,
+        pendingSpeed: speedToUse,
+        startPullback: pullbackDist,
+      };
+    },
+    [
+      isSimulating,
+      editMode,
+      blindEval,
+      trainingMode,
+      aimAnalysis,
+      tableGeometry,
+      aimAngle,
+      shotPreviewOptions,
+      profile.showPositionZone,
+      positionZone,
+      showToast,
+    ]
+  );
+
+  const handleShoot = useCallback(() => {
+    fireShotWithSpeed(shotSpeed, false);
+  }, [fireShotWithSpeed, shotSpeed]);
+
+  // 0.25x Slow-Motion Replay of the exact last shot!
+  const handleSlowMoReplay = useCallback(() => {
+    const saved = lastReplayRef.current;
+    if (!saved || isSimulating || editMode) return;
+
+    const restored = cloneBalls(saved.initialBalls);
+    ballsRef.current = restored;
+    setBalls(restored);
+    setLastShotEvents(null);
+
+    const cue = ballsRef.current.find((b) => b.id === 0 && !b.pocketed);
+    if (!cue) return;
+
+    const ev = createEmptyShotEvents();
+    ev.cuePath.push({ x: cue.x, z: cue.z });
+    const tgt = saved.targetBallId
+      ? ballsRef.current.find((b) => b.id === saved.targetBallId)
+      : null;
+    if (tgt) ev.targetPath.push({ x: tgt.x, z: tgt.z });
+    shotEventsRef.current = ev;
 
     preShotContextRef.current = {
-      cutAngleDeg: aimAnalysis?.fraction.cutAngleDeg ?? 0,
-      targetBallId: aimAnalysis?.targetBall.id ?? null,
-      wasBlind: trainingMode === 'blind',
-      blindEval: computedBlind,
+      cutAngleDeg: 0,
+      targetBallId: saved.targetBallId,
+      wasBlind: false,
+      blindEval: null,
+      positionZone: null,
     };
 
-    setCuePadOpen(false);
-    setLastShotEvents(null);
+    timeScaleRef.current = 0.25;
+    isReplayRunRef.current = true;
     setIsSimulating(true);
-    strokeAnimRef.current = {
-      phase: 'pullback',
-      progress: 0,
-      pendingSpeed: shotSpeed,
-    };
-  }, [
-    isSimulating,
-    editMode,
-    blindEval,
-    trainingMode,
-    aimAnalysis,
-    tableGeometry,
-    aimAngle,
-    shotPreviewOptions,
-    shotSpeed,
-    showToast,
-  ]);
+    setIsReplaying(true);
+
+    soundEngine.playCueStrike(saved.shot.speed);
+    strikeCueBall(cue, saved.shot);
+    simRunningRef.current = true;
+    showToast('0,25× Zeitlupe – du kannst währenddessen die Kamera wechseln!');
+  }, [isSimulating, editMode, showToast]);
 
   // Reveal Blind Aim without shooting
   const handleRevealBlind = useCallback(() => {
@@ -630,7 +807,6 @@ export function App() {
     setBlindEval(ev);
   }, [aimAnalysis, tableGeometry, aimAngle, shotPreviewOptions]);
 
-  // Snap aim directly onto Ghost Ball (or Throw-compensated line) in Learn mode
   const handleSnapToGhost = useCallback(
     (useThrowComp: boolean) => {
       if (!aimAnalysis || trainingMode === 'blind') return;
@@ -649,11 +825,14 @@ export function App() {
   // Reset Shot to exact starting positions (key R)
   const handleResetShot = useCallback(() => {
     simRunningRef.current = false;
+    isReplayRunRef.current = false;
+    timeScaleRef.current = 1.0;
     strokeAnimRef.current.phase = 'idle';
     const restored = cloneBalls(resetSnapshot);
     ballsRef.current = restored;
     setBalls(restored);
     setIsSimulating(false);
+    setIsReplaying(false);
     setBlindEval(null);
     setLastShotEvents(null);
     if (trainingMode === 'blind') {
@@ -674,15 +853,58 @@ export function App() {
     lockedPocketId,
   ]);
 
+  // Generate Random Training Shot (key N / Zufall button)
+  const handleGenerateRandomShot = useCallback(
+    (filterOverride?: RandomShotFilter) => {
+      const f = filterOverride ?? randomFilter;
+      simRunningRef.current = false;
+      isReplayRunRef.current = false;
+      timeScaleRef.current = 1.0;
+      strokeAnimRef.current.phase = 'idle';
+
+      const generated = generateRandomShot(tableGeometry, f);
+      ballsRef.current = generated.balls;
+      setBalls(cloneBalls(generated.balls));
+      setResetSnapshot(cloneBalls(generated.balls));
+      setPositionZone(generated.positionZone);
+      setActiveDrillId('random');
+      setActiveTip(generated.tip);
+      setLockedPocketId(generated.targetPocketId);
+      setPreferredBallId(generated.targetBallId);
+      setShotSpeed(2.0);
+      setTipX(0);
+      setTipY(0);
+      setIsSimulating(false);
+      setIsReplaying(false);
+      setHasReplay(false);
+      setBlindEval(null);
+      setLastShotEvents(null);
+      setEditMode(false);
+      sceneRef.current?.resetStandingOrbit();
+      orientAimTowardTarget(
+        generated.balls,
+        tableGeometry,
+        generated.targetBallId,
+        generated.targetPocketId,
+        trainingMode
+      );
+      showToast(generated.tip);
+    },
+    [randomFilter, tableGeometry, orientAimTowardTarget, trainingMode, showToast]
+  );
+
   // Load Drill
   const handleSelectDrill = useCallback(
     (drill: DrillDefinition) => {
       simRunningRef.current = false;
+      isReplayRunRef.current = false;
+      timeScaleRef.current = 1.0;
       strokeAnimRef.current.phase = 'idle';
       const spawned = instantiateDrillBalls(drill, tableGeometry);
       ballsRef.current = spawned;
       setBalls(spawned);
       setResetSnapshot(cloneBalls(spawned));
+      setPositionZone(instantiatePositionZone(drill.positionZone, tableGeometry));
       setActiveDrillId(drill.id);
       setActiveTip(drill.tip);
       setLockedPocketId(drill.targetPocketId);
@@ -691,6 +913,8 @@ export function App() {
       setTipX(0);
       setTipY(0);
       setIsSimulating(false);
+      setIsReplaying(false);
+      setHasReplay(false);
       setBlindEval(null);
       setLastShotEvents(null);
       setEditMode(false);
@@ -708,11 +932,14 @@ export function App() {
 
   const handleLoadFullRack = useCallback(() => {
     simRunningRef.current = false;
+    isReplayRunRef.current = false;
+    timeScaleRef.current = 1.0;
     strokeAnimRef.current.phase = 'idle';
     const rack = createFullNineBallRack(tableGeometry);
     ballsRef.current = rack;
     setBalls(rack);
     setResetSnapshot(cloneBalls(rack));
+    setPositionZone(null);
     setActiveDrillId('full-9ball');
     setActiveTip('Volles 9-Ball-Rack aufgebaut – nutze max. Power für den Anstoß!');
     setLockedPocketId(null);
@@ -721,6 +948,8 @@ export function App() {
     setTipX(0);
     setTipY(0);
     setIsSimulating(false);
+    setIsReplaying(false);
+    setHasReplay(false);
     setBlindEval(null);
     setLastShotEvents(null);
     setEditMode(false);
@@ -782,7 +1011,6 @@ export function App() {
         }
         next = ballsRef.current.filter((b) => b.id !== ballId);
       } else {
-        // Place cleanly near center without overlapping existing balls
         const clean = ballsRef.current.filter((b) => b.id !== ballId);
         let px = 0.1 * ((ballId % 3) - 1);
         let pz = 0.1 * (Math.floor(ballId / 3) - 1);
@@ -826,7 +1054,7 @@ export function App() {
           lockedPocketId,
           'blind'
         );
-        showToast('Blind-Modus: Ziele nach Auge – dann „Prüfen“ oder „Stoßen“!');
+        showToast('Blind-Modus: Schau erst mit „Kontakt“ (5) den Treffpunkt an, dann zielen!');
       }
     },
     [orientAimTowardTarget, tableGeometry, preferredBallId, lockedPocketId, showToast]
@@ -848,8 +1076,10 @@ export function App() {
         setCameraMode('standing');
       } else if (e.key === '3') setCameraMode('topdown');
       else if (e.key === '4') setCameraMode('pocket');
+      else if (e.key === '5') setCameraMode('contact');
       else if (e.key === 'g' || e.key === 'G') setShowGhostBall((v) => !v);
       else if (e.key === 'r' || e.key === 'R') handleResetShot();
+      else if (e.key === 'n' || e.key === 'N') handleGenerateRandomShot();
       else if (e.key === 'b' || e.key === 'B') {
         handleSwitchMode(trainingMode === 'blind' ? 'learn' : 'blind');
       } else if (e.key === 'ArrowLeft') {
@@ -876,7 +1106,13 @@ export function App() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleResetShot, handleShoot, handleSwitchMode, trainingMode]);
+  }, [
+    handleResetShot,
+    handleGenerateRandomShot,
+    handleShoot,
+    handleSwitchMode,
+    trainingMode,
+  ]);
 
   const speedLabel =
     shotSpeed < 1.3
@@ -890,14 +1126,14 @@ export function App() {
   const hideTelemetry = trainingMode === 'blind' && !blindEval;
 
   return (
-    <div className="relative w-full h-[100dvh] overflow-hidden bg-[#090e16] select-none">
+    <div className="relative w-full h-[100dvh] overflow-hidden bg-[#0a0f18] select-none">
       {/* 100% Fullscreen 3D Canvas */}
       <div ref={canvasHostRef} className="absolute inset-0 w-full h-full" />
 
       {/* TOP HUD STACK (Prevents overlap on narrow mobile screens when controls wrap) */}
       <div className="pointer-events-none absolute top-0 left-0 right-0 z-20 p-2.5 sm:p-3.5 flex flex-col gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          {/* Left: Mode Switcher + Table Badge */}
+        <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+          {/* Left: Mode Switcher + Table Badge + Random Shot + Sound */}
           <div className="pointer-events-auto flex items-center gap-1.5 flex-wrap">
             <div className="flex items-center rounded-full bg-slate-950/80 border border-slate-700/70 backdrop-blur-md p-0.5 shadow-lg">
               {(
@@ -941,15 +1177,41 @@ export function App() {
             >
               {tablePrefs.tableSize}
             </button>
+
+            <button
+              type="button"
+              onClick={() => handleGenerateRandomShot()}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/45 backdrop-blur-md text-[11px] font-bold text-emerald-200 shadow-lg transition"
+              title="Neuer Zufallsstoß (Taste N)"
+            >
+              <Shuffle className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Zufall</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                handleUpdateProfile({ soundEnabled: !profile.soundEnabled })
+              }
+              className="p-1.5 rounded-full bg-slate-950/80 hover:bg-slate-900 border border-slate-700/70 backdrop-blur-md text-slate-300 hover:text-white shadow-lg transition"
+              title={profile.soundEnabled ? 'Sound stummschalten' : 'Sound aktivieren'}
+            >
+              {profile.soundEnabled ? (
+                <Volume2 className="w-3.5 h-3.5 text-sky-300" />
+              ) : (
+                <VolumeX className="w-3.5 h-3.5 text-slate-500" />
+              )}
+            </button>
           </div>
 
-          {/* Right: Camera Pills + Menu Button */}
+          {/* Right: 5 Camera Pills (incl. Kontakt!) + Menu Button */}
           <div className="pointer-events-auto flex items-center gap-1.5">
             <div className="flex items-center rounded-full bg-slate-950/80 border border-slate-700/70 backdrop-blur-md p-0.5 shadow-lg">
               {(
                 [
                   { id: 'queue', label: 'Queue', key: '1' },
                   { id: 'standing', label: `${profile.heightCm}cm`, key: '2' },
+                  { id: 'contact', label: 'Kontakt', key: '5' },
                   { id: 'topdown', label: 'Top', key: '3' },
                   { id: 'pocket', label: 'Tasche', key: '4' },
                 ] as const
@@ -984,7 +1246,7 @@ export function App() {
           </div>
         </div>
 
-        {/* LIVE AIMING TELEMETRY PILL (Fractional Aiming, Cut Angle, Throw Shift) */}
+        {/* LIVE AIMING TELEMETRY PILL */}
         {!hideTelemetry && aimAnalysis && !editMode && (
           <div className="flex justify-center">
             <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 px-3.5 py-1.5 rounded-full bg-slate-950/80 border border-slate-700/70 backdrop-blur-md shadow-xl text-xs max-w-full">
@@ -1017,15 +1279,43 @@ export function App() {
               )}
 
               {trainingMode === 'learn' && (
-                <button
-                  type="button"
-                  onClick={() => handleSnapToGhost(false)}
-                  className="ml-1 px-2 py-0.5 rounded-full bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/40 text-sky-200 text-[10px] font-semibold"
-                  title="Exakt auf Ghost Ball zentrieren"
-                >
-                  Ghost
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleSnapToGhost(false)}
+                    className="ml-1 px-2 py-0.5 rounded-full bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/40 text-sky-200 text-[10px] font-semibold"
+                    title="Exakt auf Ghost Ball zentrieren"
+                  >
+                    Ghost
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleUpdateProfile({
+                        showShaftGuides: !profile.showShaftGuides,
+                      })
+                    }
+                    className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold transition ${
+                      profile.showShaftGuides
+                        ? 'bg-orange-500/25 border-orange-400/70 text-orange-200'
+                        : 'bg-slate-800/70 border-slate-700 text-slate-400 hover:text-slate-200'
+                    }`}
+                    title="13 mm McDermott Oberteil-Kanten-Projektion vs. Ghost Ball ein-/ausblenden"
+                  >
+                    13mm Shaft
+                  </button>
+                </>
               )}
+            </div>
+          </div>
+        )}
+
+        {/* SLOW-MO REPLAY ACTIVE BADGE */}
+        {isReplaying && (
+          <div className="flex justify-center">
+            <div className="px-3.5 py-1 rounded-full bg-violet-500/90 text-white text-xs font-bold shadow-lg flex items-center gap-1.5">
+              <Rewind className="w-3.5 h-3.5" />
+              0,25× Zeitlupe-Replay · Kameras frei umschaltbar
             </div>
           </div>
         )}
@@ -1075,38 +1365,66 @@ export function App() {
 
       {/* TOAST NOTIFICATION */}
       {toastMsg && (
-        <div className="pointer-events-none absolute top-1/2 -translate-y-1/2 left-1/2 -translate-x-1/2 z-30 px-4 py-2 rounded-full bg-slate-950/90 border border-slate-700 text-xs font-semibold text-white shadow-2xl">
+        <div className="pointer-events-none absolute top-1/2 -translate-y-1/2 left-1/2 -translate-x-1/2 z-30 px-4 py-2 rounded-full bg-slate-950/90 border border-slate-700 text-xs font-semibold text-white shadow-2xl text-center max-w-[88vw]">
           {toastMsg}
         </div>
       )}
 
-      {/* STANDING <-> QUEUE QUICK PRE-SHOT TRANSITION BUTTON */}
-      {!editMode && (cameraMode === 'standing' || cameraMode === 'queue') && (
-        <div className="absolute left-2.5 sm:left-4 bottom-24 sm:bottom-24 z-20">
-          <button
-            type="button"
-            onClick={() => {
-              if (cameraMode === 'standing') {
-                setCameraMode('queue');
-              } else {
-                sceneRef.current?.resetStandingOrbit();
-                setCameraMode('standing');
-              }
-            }}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-full bg-slate-950/80 hover:bg-slate-900 border border-slate-700/70 backdrop-blur-md text-xs font-semibold text-slate-200 shadow-lg transition"
-          >
-            {cameraMode === 'standing' ? (
+      {/* PRE-SHOT TRANSITION BUTTON (Standing / Contact-Point <-> Queue-View!) */}
+      {!editMode &&
+        (cameraMode === 'standing' ||
+          cameraMode === 'contact' ||
+          cameraMode === 'queue') && (
+          <div className="absolute left-2.5 sm:left-4 bottom-28 sm:bottom-24 z-20 flex flex-col gap-1.5">
+            {cameraMode === 'queue' ? (
               <>
-                <ArrowDownToLine className="w-3.5 h-3.5 text-sky-400" />
-                <span>Runter in den Stoß</span>
+                <button
+                  type="button"
+                  onClick={() => setCameraMode('contact')}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-950/80 hover:bg-slate-900 border border-slate-700/70 backdrop-blur-md text-[11px] font-semibold text-sky-200 shadow-lg transition"
+                  title="Direkt vor den Objektball Richtung Tasche schauen (Taste 5)"
+                >
+                  <Crosshair className="w-3.5 h-3.5 text-sky-400" />
+                  <span>Kontaktpunkt prüfen</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    sceneRef.current?.resetStandingOrbit();
+                    setCameraMode('standing');
+                  }}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-950/80 hover:bg-slate-900 border border-slate-700/70 backdrop-blur-md text-[11px] font-semibold text-slate-200 shadow-lg transition"
+                >
+                  <ArrowUpFromLine className="w-3.5 h-3.5 text-sky-400" />
+                  <span>Aufstehen ({profile.heightCm} cm)</span>
+                </button>
               </>
             ) : (
-              <>
-                <ArrowUpFromLine className="w-3.5 h-3.5 text-sky-400" />
-                <span>Aufstehen ({profile.heightCm} cm)</span>
-              </>
+              <button
+                type="button"
+                onClick={() => setCameraMode('queue')}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-sky-500/90 hover:bg-sky-400 text-slate-950 text-xs font-extrabold shadow-xl transition"
+              >
+                <ArrowDownToLine className="w-4 h-4" />
+                <span>Runter in den Stoß</span>
+              </button>
             )}
-          </button>
+          </div>
+        )}
+
+      {/* TACTILE PULL-BACK STROKE CONTROL (Right Edge, Smartphone & Desktop) */}
+      {!editMode && !cuePadOpen && (
+        <div className="absolute right-2.5 sm:right-4 bottom-28 sm:bottom-24 z-20">
+          <PullStrokeControl
+            disabled={isSimulating || editMode}
+            onPullChange={(ratio) => {
+              manualPullbackRef.current = ratio * 0.28;
+            }}
+            onReleaseShoot={(pulledSpeed) => {
+              setShotSpeed(pulledSpeed);
+              fireShotWithSpeed(pulledSpeed, true);
+            }}
+          />
         </div>
       )}
 
@@ -1129,21 +1447,19 @@ export function App() {
         </div>
       )}
 
-      {/* BOTTOM CONTROL DOCK (MacBook + Smartphone Touch Friendly) */}
+      {/* BOTTOM CONTROL DOCK */}
       <div className="pointer-events-none absolute bottom-0 left-0 right-0 z-20 p-2.5 sm:p-4 flex flex-col items-center gap-2">
-        {/* Subtle Drill Tip on Desktop when not busy */}
         {activeTip && !blindEval && !isSimulating && (
           <div className="hidden md:block px-3 py-1 rounded-full bg-slate-950/60 border border-slate-800/70 text-[11px] text-slate-400 backdrop-blur-sm">
             {activeTip} ·{' '}
             <span className="text-slate-500">
-              {SHAFT_SPECS[profile.shaftType].shortLabel} · Tasten: ←/→ Feinzielen · Leertaste Stoß · R Reset
+              {SHAFT_SPECS[profile.shaftType].shortLabel} · Tasten: 1–5 Kameras · N Zufall · ←/→ Feinzielen · Leertaste Stoß
             </span>
           </div>
         )}
 
-        {/* Main Bottom Controls Row */}
         <div className="pointer-events-auto w-full max-w-4xl flex flex-wrap items-center justify-between gap-2">
-          {/* Left: Quick Toggles (Ghost Ball, Edit Balls, Reset) */}
+          {/* Left: Ghost Ball, Edit Balls, Reset, 0.25x Replay */}
           <div className="flex items-center gap-1.5">
             {trainingMode === 'learn' && (
               <button
@@ -1161,7 +1477,7 @@ export function App() {
                 ) : (
                   <EyeOff className="w-4 h-4" />
                 )}
-                <span className="hidden sm:inline">Ghost Ball</span>
+                <span className="hidden sm:inline">Ghost</span>
               </button>
             )}
 
@@ -1192,6 +1508,18 @@ export function App() {
               <RotateCcw className="w-4 h-4" />
               <span className="hidden sm:inline">Reset</span>
             </button>
+
+            {hasReplay && !isSimulating && (
+              <button
+                type="button"
+                onClick={handleSlowMoReplay}
+                className="p-2 sm:px-3 sm:py-2 rounded-full bg-violet-500/25 hover:bg-violet-500/40 border border-violet-400/50 backdrop-blur-md text-xs font-semibold text-violet-200 flex items-center gap-1 shadow-lg transition"
+                title="Letzten Stoß in 0,25× Zeitlupe ansehen"
+              >
+                <Rewind className="w-4 h-4" />
+                <span className="hidden sm:inline">0,25×</span>
+              </button>
+            )}
           </div>
 
           {/* Center: Ultrafine Micrometer Aim Wheel */}
@@ -1205,7 +1533,6 @@ export function App() {
 
           {/* Right: Speed Slider, Cue Ball Effet Button, Reveal/Shoot Button */}
           <div className="flex items-center gap-1.5 sm:gap-2">
-            {/* Speed Control */}
             <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-950/80 border border-slate-700/70 backdrop-blur-md shadow-lg">
               <div className="flex flex-col leading-none">
                 <span className="text-[9px] uppercase tracking-wider text-slate-400">
@@ -1247,7 +1574,6 @@ export function App() {
               />
             </button>
 
-            {/* Blind-Mode Check Button */}
             {trainingMode === 'blind' && !blindEval && (
               <button
                 type="button"
@@ -1260,7 +1586,6 @@ export function App() {
               </button>
             )}
 
-            {/* Primary Shoot Button */}
             <button
               type="button"
               onClick={handleShoot}
@@ -1274,13 +1599,16 @@ export function App() {
         </div>
       </div>
 
-      {/* SLIDE-OVER DRAWER (Drills, Table, Profile 185cm/Wood, Stats & Sync) */}
+      {/* SLIDE-OVER DRAWER */}
       <ControlDrawer
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         builtinDrills={BUILTIN_DRILLS}
         customDrills={customDrills}
         activeDrillId={activeDrillId}
+        randomFilter={randomFilter}
+        onChangeRandomFilter={setRandomFilter}
+        onGenerateRandomShot={handleGenerateRandomShot}
         onSelectDrill={handleSelectDrill}
         onLoadFullRack={handleLoadFullRack}
         onSaveCustomDrill={handleSaveCustomDrill}

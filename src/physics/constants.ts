@@ -1,7 +1,7 @@
 export type TableSize = '7ft' | '9ft';
 export type PocketDifficulty = 'standard' | 'brunswick' | 'tight';
 export type ShaftType = 'wood' | 'low-deflection';
-export type CameraMode = 'queue' | 'standing' | 'topdown' | 'pocket';
+export type CameraMode = 'queue' | 'standing' | 'contact' | 'topdown' | 'pocket';
 export type TrainingMode = 'learn' | 'blind' | 'free';
 export type StancePreset = 'low' | 'medium' | 'upright' | 'custom';
 
@@ -118,6 +118,10 @@ export interface PlayerProfile {
   enableThrow: boolean;
   enableSquirt: boolean;
   showMeaslesDots: boolean;
+  showShaftGuides: boolean; // 13mm McDermott shaft-edge comparison vs Ghost Ball
+  showCuePathPreview: boolean; // Full cue-ball deflection/spin path preview
+  showPositionZone: boolean; // Green 9-Ball target leave zone on cloth
+  soundEnabled: boolean; // Realistic Web Audio billiard acoustics
 }
 
 export const DEFAULT_PLAYER_PROFILE: PlayerProfile = {
@@ -131,6 +135,10 @@ export const DEFAULT_PLAYER_PROFILE: PlayerProfile = {
   enableThrow: true,
   enableSquirt: true,
   showMeaslesDots: true,
+  showShaftGuides: false,
+  showCuePathPreview: true,
+  showPositionZone: true,
+  soundEnabled: true,
 };
 
 export const STANCE_PRESETS: Record<

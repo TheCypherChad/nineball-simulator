@@ -10,10 +10,13 @@ import {
   SVB_STAGE_META,
 } from '../aiming/aiming';
 import {
+  buildAngleLabShot,
   BUILTIN_DRILLS,
+  CORNER_POCKET_META,
   generateStageFocusSequence,
   instantiateDrillBalls,
   instantiateNormalizedBalls,
+  transformCourseForCorner,
 } from '../drills/drills';
 
 describe('3D Pool Physics Engine', () => {
@@ -374,5 +377,79 @@ describe('3D Pool Physics Engine', () => {
       }
     }
   });
+
+  it('mirrors the 6-Stage Course cleanly to all 4 corners (TR/BR/TL/BL) with exact Left & Right cuts', () => {
+    const brunswick7 = buildTableGeometry('7ft', 'brunswick');
+    const course = BUILTIN_DRILLS.find((d) => d.id === 'svb-video-arc')!;
+    for (const corner of CORNER_POCKET_META) {
+      const steps = transformCourseForCorner(course.sequenceSteps!, corner.id);
+      expect(steps.length).toBe(6);
+      const pocket = brunswick7.pockets.find((p) => p.id === corner.id)!;
+      steps.forEach((step, idx) => {
+        const balls = instantiateNormalizedBalls(step.balls, brunswick7);
+        const ob = balls.find((b) => b.id === step.targetBallId)!;
+        const shotOpts = {
+          speed: 2.0,
+          tipX: 0,
+          tipY: 0,
+          elevationDeg: 2,
+          shaftType: 'wood' as const,
+          enableThrow: true,
+          enableSquirt: true,
+        };
+        const analysis = computeAimAnalysis(balls, brunswick7, ob, pocket, shotOpts)!;
+        expect(analysis).not.toBeNull();
+        expect(analysis.svb.stage).toBe(idx + 1);
+        if (idx >= 1) {
+          expect(analysis.fraction.cutDirection).toBe(corner.courseCutSide);
+        }
+        const sim = simulateShotHeadless(
+          balls,
+          brunswick7,
+          { ...shotOpts, aimAngle: analysis.compensatedAimAngle },
+          ob.id
+        );
+        expect(sim.events.pocketedIds).toContain(ob.id);
+        expect(sim.events.cueScratched).toBe(false);
+      });
+    }
+  });
+
+  it('builds pottable Angle Lab shots across 0°–50° for both Left and Right cuts on all 4 corners', () => {
+    const brunswick7 = buildTableGeometry('7ft', 'brunswick');
+    for (const corner of CORNER_POCKET_META) {
+      const pocket = brunswick7.pockets.find((p) => p.id === corner.id)!;
+      for (const side of ['left', 'right'] as const) {
+        for (const deg of [1, 10, 20, 28, 36, 48]) {
+          const lab = buildAngleLabShot(brunswick7, corner.id, deg, side);
+          const ob = lab.balls.find((b) => b.id === 1)!;
+          const shotOpts = {
+            speed: 2.0,
+            tipX: 0,
+            tipY: deg < 4 ? -0.45 : 0,
+            elevationDeg: 2,
+            shaftType: 'wood' as const,
+            enableThrow: true,
+            enableSquirt: true,
+          };
+          const analysis = computeAimAnalysis(lab.balls, brunswick7, ob, pocket, shotOpts)!;
+          expect(analysis).not.toBeNull();
+          expect(Math.abs(analysis.fraction.cutAngleDeg - deg)).toBeLessThan(1.0);
+          if (deg >= 4) {
+            expect(analysis.fraction.cutDirection).toBe(side);
+          }
+          const sim = simulateShotHeadless(
+            lab.balls,
+            brunswick7,
+            { ...shotOpts, aimAngle: analysis.compensatedAimAngle },
+            1
+          );
+          expect(sim.events.pocketedIds).toContain(1);
+          expect(sim.events.cueScratched).toBe(false);
+        }
+      }
+    }
+  });
 });
+
 

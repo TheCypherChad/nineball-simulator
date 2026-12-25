@@ -5,15 +5,18 @@ import {
   Crosshair,
   Eye,
   EyeOff,
+  FlipHorizontal2,
   Menu,
   Move,
   Play,
   Rewind,
   RotateCcw,
   Shuffle,
+  SlidersHorizontal,
   Sparkles,
   Volume2,
   VolumeX,
+  ZoomIn,
 } from 'lucide-react';
 import {
   AimingSystem,
@@ -49,7 +52,10 @@ import {
   SvbStageNumber,
 } from './aiming/aiming';
 import {
+  buildAngleLabShot,
   BUILTIN_DRILLS,
+  CORNER_POCKET_META,
+  CornerPocketId,
   createFullNineBallRack,
   DrillDefinition,
   DrillSequenceStep,
@@ -61,6 +67,7 @@ import {
   instantiatePositionZone,
   PositionZoneWorld,
   RandomShotFilter,
+  transformCourseForCorner,
 } from './drills/drills';
 import {
   decodeShotFromHash,
@@ -114,12 +121,18 @@ export function App() {
   );
   const [sequenceSteps, setSequenceSteps] = useState<DrillSequenceStep[] | null>(null);
   const [sequenceTitle, setSequenceTitle] = useState<string>('Course');
+  const [courseCorner, setCourseCorner] = useState<CornerPocketId>('TR');
   const [focusStage, setFocusStage] = useState<SvbStageNumber | null>(null);
   const [sequenceIndex, setSequenceIndex] = useState(0);
   const [sequenceCompleted, setSequenceCompleted] = useState<number[]>([]);
   const [quizGuess, setQuizGuess] = useState<SvbStageNumber | null>(null);
   const [quizStats, setQuizStats] = useState({ total: 0, correct: 0, streak: 0 });
   const lastQuizStageRef = useRef<SvbStageNumber | null>(null);
+  const [aimZoom, setAimZoom] = useState(false);
+  const [angleLabOpen, setAngleLabOpen] = useState(false);
+  const [angleLabDeg, setAngleLabDeg] = useState(28);
+  const [angleLabCorner, setAngleLabCorner] = useState<CornerPocketId>('TR');
+  const [angleLabSide, setAngleLabSide] = useState<'left' | 'right'>('left');
   const [randomFilter, setRandomFilter] = useState<RandomShotFilter>('all');
   const [activeTip, setActiveTip] = useState<string>(BUILTIN_DRILLS[0].tip);
   const [balls, setBalls] = useState<BallState[]>(() =>
@@ -318,7 +331,7 @@ export function App() {
       if (!cue || !tb) return;
 
       const directToBall = Math.atan2(tb.z - cue.z, tb.x - cue.x);
-      if (mode === 'blind' || mode === 'quiz') {
+      if (mode === 'blind' || mode === 'guided' || mode === 'quiz') {
         const randomOffsetDeg =
           (Math.random() > 0.5 ? 1 : -1) * (3.2 + Math.random() * 3.8);
         setAimAngle(normalizeAngle(directToBall + (randomOffsetDeg * Math.PI) / 180));
@@ -482,6 +495,7 @@ export function App() {
     isSimulating,
     editMode,
     lockedPocketId,
+    aimZoom,
   });
 
   renderStateRef.current = {
@@ -502,6 +516,7 @@ export function App() {
     isSimulating,
     editMode,
     lockedPocketId,
+    aimZoom,
   };
 
   // Safe ball movement inside Ball-Editor mode
@@ -854,13 +869,14 @@ export function App() {
 
       // 3. Render 3D Scene
       const inBlindUnrevealed =
-        (rs.trainingMode === 'blind' && !rs.blindEval) ||
+        ((rs.trainingMode === 'blind' || rs.trainingMode === 'guided') &&
+          !rs.blindEval) ||
         (rs.trainingMode === 'quiz' && rs.quizGuess === null);
       const aimSys: AimingSystem = rs.profile.aimingSystem ?? 'svb';
       const helpersActive =
         rs.trainingMode === 'learn'
           ? rs.showGhostBall
-          : rs.trainingMode === 'blind'
+          : rs.trainingMode === 'blind' || rs.trainingMode === 'guided'
             ? Boolean(rs.blindEval)
             : rs.trainingMode === 'quiz'
               ? rs.quizGuess !== null
@@ -894,6 +910,7 @@ export function App() {
           lastShotEvents: rs.lastShotEvents,
           isSimulating: simRunningRef.current || anim.phase !== 'idle',
           editMode: rs.editMode,
+          aimZoom: rs.aimZoom,
         },
         dt
       );
@@ -921,7 +938,7 @@ export function App() {
       }
 
       let computedBlind: BlindEvaluation | null = blindEval;
-      if (trainingMode === 'blind' && aimAnalysis) {
+      if ((trainingMode === 'blind' || trainingMode === 'guided') && aimAnalysis) {
         computedBlind = evaluateBlindAim(
           ballsRef.current,
           tableGeometry,
@@ -935,7 +952,7 @@ export function App() {
       preShotContextRef.current = {
         cutAngleDeg: aimAnalysis?.fraction.cutAngleDeg ?? 0,
         targetBallId: aimAnalysis?.targetBall.id ?? null,
-        wasBlind: trainingMode === 'blind',
+        wasBlind: trainingMode === 'blind' || trainingMode === 'guided',
         blindEval: computedBlind,
         positionZone: profile.showPositionZone ? positionZone : null,
       };
@@ -1015,7 +1032,7 @@ export function App() {
     showToast('0.25× Slow-Mo Replay — switch cameras freely!');
   }, [clearSequenceTimer, isSimulating, editMode, showToast]);
 
-  // Reveal Blind Aim without shooting
+  // Reveal Blind / Guided Aim without shooting
   const handleRevealBlind = useCallback(() => {
     if (!aimAnalysis) return;
     const ev = evaluateBlindAim(
@@ -1033,6 +1050,7 @@ export function App() {
       if (
         !aimAnalysis ||
         trainingMode === 'blind' ||
+        (trainingMode === 'guided' && !blindEval) ||
         (trainingMode === 'quiz' && quizGuess === null)
       ) {
         return;
@@ -1046,7 +1064,7 @@ export function App() {
           : 'Aligned to geometric ideal line'
       );
     },
-    [aimAnalysis, trainingMode, quizGuess, showToast]
+    [aimAnalysis, trainingMode, blindEval, quizGuess, showToast]
   );
 
   // Reset Shot to exact starting positions (key R)
@@ -1063,13 +1081,13 @@ export function App() {
     setIsReplaying(false);
     setBlindEval(null);
     setLastShotEvents(null);
-    if (trainingMode === 'blind') {
+    if (trainingMode === 'blind' || trainingMode === 'guided') {
       orientAimTowardTarget(
         restored,
         tableGeometry,
         preferredBallId,
         lockedPocketId,
-        'blind'
+        trainingMode
       );
     }
   }, [
@@ -1420,6 +1438,66 @@ export function App() {
     });
   }, []);
 
+  // Live interactive Cut-Angle Lab (0°..55°, any of the 4 corners, Left or Right Cut)
+  const applyAngleLab = useCallback(
+    (corner: CornerPocketId, deg: number, side: 'left' | 'right') => {
+      clearSequenceTimer();
+      setSequenceSteps(null);
+      setFocusStage(null);
+      setSequenceTitle('Course');
+      setSequenceIndex(0);
+      setSequenceCompleted([]);
+      setQuizGuess(null);
+      simRunningRef.current = false;
+      isReplayRunRef.current = false;
+      timeScaleRef.current = 1.0;
+      strokeAnimRef.current.phase = 'idle';
+
+      const lab = buildAngleLabShot(tableGeometry, corner, deg, side);
+      ballsRef.current = lab.balls;
+      setBalls(cloneBalls(lab.balls));
+      setResetSnapshot(cloneBalls(lab.balls));
+      setPositionZone(null);
+      setActiveDrillId('angle-lab');
+      setActiveTip(lab.tip);
+      setLockedPocketId(lab.targetPocketId);
+      setPreferredBallId(lab.targetBallId);
+      setShotSpeed(2.0);
+      setTipX(0);
+      setTipY(deg < 4 ? -0.45 : 0);
+      setIsSimulating(false);
+      setIsReplaying(false);
+      setBlindEval(null);
+      setLastShotEvents(null);
+      setEditMode(false);
+      orientAimTowardTarget(
+        lab.balls,
+        tableGeometry,
+        lab.targetBallId,
+        lab.targetPocketId,
+        trainingMode === 'quiz' ? 'learn' : trainingMode
+      );
+    },
+    [clearSequenceTimer, tableGeometry, orientAimTowardTarget, trainingMode]
+  );
+
+  // Switch the 6-Stage Course cleanly to ANY of the 4 corners (TR/BR/TL/BL -> Left & Right cuts!)
+  const handleChangeCourseCorner = useCallback(
+    (corner: CornerPocketId) => {
+      const courseDrill = BUILTIN_DRILLS.find((d) => d.id === 'svb-video-arc');
+      if (!courseDrill?.sequenceSteps) return;
+      setCourseCorner(corner);
+      const transformed = transformCourseForCorner(courseDrill.sequenceSteps, corner);
+      setSequenceSteps(transformed);
+      setSequenceCompleted([]);
+      setSequenceTitle(`Course (${corner})`);
+      loadSequenceStep(transformed, sequenceIndex, tableGeometry, trainingMode);
+      const cutLabel = corner === 'BR' || corner === 'TL' ? 'Right Cuts' : 'Left Cuts';
+      showToast(`6-Stage Course mirrored to ${corner} (${cutLabel})!`);
+    },
+    [loadSequenceStep, sequenceIndex, tableGeometry, trainingMode, showToast]
+  );
+
   const handleSwitchMode = useCallback(
     (nextMode: TrainingMode) => {
       setTrainingMode(nextMode);
@@ -1434,7 +1512,18 @@ export function App() {
           'blind'
         );
         showToast('Blind Mode: check Contact View (Key 5) first, then aim!');
+      } else if (nextMode === 'guided') {
+        setQuizGuess(null);
+        orientAimTowardTarget(
+          ballsRef.current,
+          tableGeometry,
+          preferredBallId,
+          lockedPocketId,
+          'guided'
+        );
+        showToast('Guided Mode: lines hidden — align your ferrule yourself using the top cue!');
       } else if (nextMode === 'quiz') {
+        setAngleLabOpen(false);
         handleNextQuizShot();
         showToast('Stage Quiz: identify the stage first, then shoot!');
       } else {
@@ -1469,6 +1558,7 @@ export function App() {
       else if (e.key === '4') setCameraMode('pocket');
       else if (e.key === '5') setCameraMode('contact');
       else if (e.key === 'g' || e.key === 'G') setShowGhostBall((v) => !v);
+      else if (e.key === 'z' || e.key === 'Z') setAimZoom((v) => !v);
       else if (e.key === 'r' || e.key === 'R') handleResetShot();
       else if (e.key === 'n' || e.key === 'N') {
         if (trainingMode === 'quiz') handleNextQuizShot();
@@ -1542,6 +1632,7 @@ export function App() {
               {(
                 [
                   { id: 'learn', label: 'Learn' },
+                  { id: 'guided', label: 'Guided' },
                   { id: 'blind', label: 'Blind' },
                   { id: 'quiz', label: 'Quiz' },
                   { id: 'free', label: 'Free' },
@@ -1551,13 +1642,15 @@ export function App() {
                   key={id}
                   type="button"
                   onClick={() => handleSwitchMode(id)}
-                  className={`px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-semibold transition ${
+                  className={`px-2 sm:px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-semibold transition ${
                     trainingMode === id
                       ? id === 'blind'
                         ? 'bg-amber-400 text-slate-950 shadow'
-                        : id === 'quiz'
-                          ? 'bg-violet-400 text-slate-950 shadow'
-                          : 'bg-sky-400 text-slate-950 shadow'
+                        : id === 'guided'
+                          ? 'bg-orange-400 text-slate-950 shadow'
+                          : id === 'quiz'
+                            ? 'bg-violet-400 text-slate-950 shadow'
+                            : 'bg-sky-400 text-slate-950 shadow'
                       : 'text-slate-300 hover:text-white'
                   }`}
                 >
@@ -1586,11 +1679,11 @@ export function App() {
 
             <button
               type="button"
-              onClick={() =>
-                trainingMode === 'quiz'
-                  ? handleNextQuizShot()
-                  : handleGenerateRandomShot()
-              }
+              onClick={() => {
+                setAngleLabOpen(false);
+                if (trainingMode === 'quiz') handleNextQuizShot();
+                else handleGenerateRandomShot();
+              }}
               className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/45 backdrop-blur-md text-[11px] font-bold text-emerald-200 shadow-lg transition"
               title="Generate new random shot (Key N)"
             >
@@ -1598,6 +1691,27 @@ export function App() {
               <span className="hidden sm:inline">
                 {trainingMode === 'quiz' ? 'Next' : 'Random'}
               </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                const nextOpen = !angleLabOpen;
+                setAngleLabOpen(nextOpen);
+                if (nextOpen) {
+                  if (trainingMode === 'quiz') setTrainingMode('learn');
+                  applyAngleLab(angleLabCorner, angleLabDeg, angleLabSide);
+                }
+              }}
+              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-full border backdrop-blur-md text-[11px] font-bold shadow-lg transition ${
+                angleLabOpen
+                  ? 'bg-orange-400 border-orange-300 text-slate-950'
+                  : 'bg-orange-500/15 hover:bg-orange-500/30 border-orange-400/40 text-orange-200'
+              }`}
+              title="Interactive 0°–55° Cut-Angle Slider + Left/Right Mirror"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Angle Lab</span>
             </button>
 
             <button
@@ -1875,10 +1989,76 @@ export function App() {
           </div>
         )}
 
-        {/* SEQUENTIAL DRILL BAR (6-Step SVB Course OR 10-Step Focus Drill!) */}
+        {/* INTERACTIVE CUT-ANGLE LAB (0°–55° Live Sweep + L/R Mirror + Any Corner!) */}
+        {angleLabOpen && !editMode && trainingMode !== 'quiz' && (
+          <div className="flex justify-center">
+            <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 px-3 py-1.5 rounded-2xl sm:rounded-full bg-slate-950/90 border border-orange-400/45 backdrop-blur-xl shadow-2xl text-[11px] max-w-[95vw]">
+              <span className="font-bold text-orange-300">Angle Lab</span>
+              <input
+                type="range"
+                min={0}
+                max={55}
+                step={1}
+                value={angleLabDeg}
+                onChange={(e) => {
+                  const nextDeg = Number(e.target.value);
+                  setAngleLabDeg(nextDeg);
+                  applyAngleLab(angleLabCorner, nextDeg, angleLabSide);
+                }}
+                className="w-28 sm:w-44 accent-orange-400"
+                title="Slide smoothly from 0° to 55° to watch all 6 stages transition live"
+              />
+              <span className="font-mono font-bold text-white w-8 text-right">
+                {angleLabDeg}°
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const nextSide = angleLabSide === 'left' ? 'right' : 'left';
+                  setAngleLabSide(nextSide);
+                  applyAngleLab(angleLabCorner, angleLabDeg, nextSide);
+                }}
+                className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/50 text-sky-200 font-bold transition"
+                title="Mirror Left Cut ↔ Right Cut instantly"
+              >
+                <FlipHorizontal2 className="w-3 h-3" />
+                <span>{angleLabSide === 'left' ? 'Left Cut' : 'Right Cut'}</span>
+              </button>
+              <div className="flex items-center rounded-full bg-slate-900 border border-slate-700 p-0.5">
+                {(['TR', 'BR', 'TL', 'BL'] as CornerPocketId[]).map((cid) => (
+                  <button
+                    key={cid}
+                    type="button"
+                    onClick={() => {
+                      setAngleLabCorner(cid);
+                      applyAngleLab(cid, angleLabDeg, angleLabSide);
+                    }}
+                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold transition ${
+                      angleLabCorner === cid
+                        ? 'bg-orange-400 text-slate-950'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    {cid}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => setAngleLabOpen(false)}
+                className="px-1.5 py-0.5 rounded-full text-slate-400 hover:text-white font-bold"
+                title="Close Angle Lab"
+              >
+                ×
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* SEQUENTIAL DRILL BAR (6-Step SVB Course with 4-Corner Mirror OR 10-Step Focus Drill!) */}
         {sequenceSteps && !editMode && (
           <div className="flex justify-center">
-            <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 px-3 py-1 rounded-full bg-slate-950/85 border border-emerald-500/40 backdrop-blur-md shadow-xl text-[11px]">
+            <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 px-3 py-1 rounded-2xl sm:rounded-full bg-slate-950/85 border border-emerald-500/40 backdrop-blur-md shadow-xl text-[11px]">
               <span className="font-bold text-emerald-300">
                 {sequenceTitle} {sequenceIndex + 1}/{sequenceSteps.length}
               </span>
@@ -1925,6 +2105,29 @@ export function App() {
                   );
                 })}
               </div>
+              {activeDrillId === 'svb-video-arc' && (
+                <>
+                  <span className="text-slate-600">·</span>
+                  <div className="flex items-center rounded-full bg-slate-900 border border-slate-700 p-0.5">
+                    {CORNER_POCKET_META.map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        disabled={isSimulating}
+                        onClick={() => handleChangeCourseCorner(c.id)}
+                        title={`Mirror 6-Stage Course to ${c.id} (${c.courseCutSide === 'left' ? 'Left Cuts' : 'Right Cuts'})`}
+                        className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold transition ${
+                          courseCorner === c.id
+                            ? 'bg-emerald-400 text-slate-950'
+                            : 'text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        {c.shortLabel}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
               <span className="hidden sm:inline text-slate-400 ml-0.5">
                 {sequenceSteps[sequenceIndex]?.label}
               </span>
@@ -2091,13 +2294,13 @@ export function App() {
               : activeTip}{' '}
             ·{' '}
             <span className="text-slate-500">
-              {SHAFT_SPECS[profile.shaftType].shortLabel} · Keys: 1–5 Cameras · N Random · ←/→ Fine Aim · Space Shoot
+              {SHAFT_SPECS[profile.shaftType].shortLabel} · Keys: 1–5 Cameras · Z Zoom · N Random · ←/→ Fine Aim · Space Shoot
             </span>
           </div>
         )}
 
         <div className="pointer-events-auto w-full max-w-4xl flex flex-wrap items-center justify-between gap-2">
-          {/* Left: Aiming Helper Toggle, Edit Balls, Reset, 0.25x Replay */}
+          {/* Left: Aiming Helper Toggle, Zoom, Edit Balls, Reset, 0.25x Replay */}
           <div className="flex items-center gap-1.5">
             {trainingMode === 'learn' && (
               <button
@@ -2126,6 +2329,20 @@ export function App() {
                 </span>
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() => setAimZoom((v) => !v)}
+              className={`p-2 sm:px-3 sm:py-2 rounded-full border backdrop-blur-md text-xs font-semibold flex items-center gap-1.5 shadow-lg transition ${
+                aimZoom
+                  ? 'bg-sky-400 border-sky-300 text-slate-950'
+                  : 'bg-slate-950/80 border-slate-700/70 text-slate-200 hover:bg-slate-900'
+              }`}
+              title="Toggle ferrule-to-object-ball optical zoom (Key Z)"
+            >
+              <ZoomIn className="w-4 h-4" />
+              <span className="hidden sm:inline">Zoom</span>
+            </button>
 
             <button
               type="button"
@@ -2221,7 +2438,7 @@ export function App() {
               />
             </button>
 
-            {trainingMode === 'blind' && !blindEval && (
+            {(trainingMode === 'blind' || trainingMode === 'guided') && !blindEval && (
               <button
                 type="button"
                 onClick={handleRevealBlind}

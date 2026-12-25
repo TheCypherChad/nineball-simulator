@@ -2,7 +2,7 @@ export type TableSize = '7ft' | '9ft';
 export type PocketDifficulty = 'standard' | 'brunswick' | 'tight';
 export type ShaftType = 'wood' | 'low-deflection';
 export type CameraMode = 'queue' | 'standing' | 'contact' | 'topdown' | 'pocket';
-export type TrainingMode = 'learn' | 'blind' | 'quiz' | 'free';
+export type TrainingMode = 'learn' | 'guided' | 'blind' | 'quiz' | 'free';
 export type AimingSystem = 'svb' | 'ghost' | 'both';
 export type StancePreset = 'low' | 'medium' | 'upright' | 'custom';
 

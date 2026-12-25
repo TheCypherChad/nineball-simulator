@@ -38,6 +38,7 @@ export interface SceneRenderState {
   lastShotEvents: ShotEvents | null;
   isSimulating: boolean;
   editMode: boolean;
+  aimZoom?: boolean;
 }
 
 export interface SceneCallbacks {
@@ -822,7 +823,7 @@ export class SceneManager {
       `${ballSig}#${state.aimAngle.toFixed(5)}#${state.cameraMode}#${this.standingOrbitYaw.toFixed(4)}` +
       `#${state.profile.heightCm},${state.profile.eyeHeightAboveCueCm},${state.profile.eyeDistanceBehindCueBallCm},${state.profile.eyeLateralOffsetMm},${state.profile.fovDeg},${state.profile.shaftType},${state.profile.showMeaslesDots},${state.profile.aimingSystem}` +
       `#${state.tipX.toFixed(2)},${state.tipY.toFixed(2)},${state.elevationDeg},${state.cuePullback.toFixed(4)}` +
-      `#${state.cueVisible},${state.showGhostBall},${state.showSvbOverlay},${state.showThrowLine},${state.showCueAimLine},${state.showShaftGuides},${state.editMode}` +
+      `#${state.cueVisible},${state.showGhostBall},${state.showSvbOverlay},${state.showThrowLine},${state.showCueAimLine},${state.showShaftGuides},${state.editMode},${Boolean(state.aimZoom)}` +
       `#${state.positionZone ? `${state.positionZone.x.toFixed(2)},${state.positionZone.z.toFixed(2)}` : ''}` +
       `#${predLen}:${predLast}` +
       `#${state.aimAnalysis?.targetPocket.id ?? ''},${state.aimAnalysis?.targetBall.id ?? ''},${state.blindEvaluation?.diagnosis ?? ''}` +
@@ -923,6 +924,10 @@ export class SceneManager {
           BALL_RADIUS * 0.92,
           cue.z + dz * lookAhead
         );
+        if (state.aimZoom) {
+          // Crisp optical ferrule-to-object-ball zoom along the exact same sightline (zero parallax shift!)
+          targetFov = Math.max(17, Math.round(state.profile.fovDeg * 0.48));
+        }
       }
     } else if (state.cameraMode === 'standing') {
       const standH = standingEyeHeightAboveSlate(state.profile.heightCm);

@@ -3,6 +3,7 @@ import { BallState, createBall, simulateShotHeadless } from '../physics/engine';
 import { PocketId, TableGeometry } from '../physics/geometry';
 import {
   computeAimAnalysis,
+  getStageLabelsForDirection,
   SVB_STAGE_META,
   SvbStageNumber,
 } from '../aiming/aiming';
@@ -683,4 +684,116 @@ export function generateStageFocusSequence(
   }
   return steps;
 }
+
+export type CornerPocketId = 'TR' | 'BR' | 'TL' | 'BL';
+
+export const CORNER_POCKET_META: Array<{
+  id: CornerPocketId;
+  shortLabel: string;
+  courseCutSide: 'left' | 'right';
+}> = [
+  { id: 'TR', shortLabel: 'TR (L)', courseCutSide: 'left' },
+  { id: 'BR', shortLabel: 'BR (R)', courseCutSide: 'right' },
+  { id: 'TL', shortLabel: 'TL (R)', courseCutSide: 'right' },
+  { id: 'BL', shortLabel: 'BL (L)', courseCutSide: 'left' },
+];
+
+/**
+ * Mirrors the canonical TR 6-Stage Course onto any of the 4 corner pockets (TR, BR, TL, BL),
+ * giving exact Left Cuts (TR, BL) and exact Right Cuts (BR, TL) with identical angles & physics!
+ */
+export function transformCourseForCorner(
+  baseSteps: DrillSequenceStep[],
+  cornerId: CornerPocketId
+): DrillSequenceStep[] {
+  const sx = cornerId === 'TL' || cornerId === 'BL' ? -1 : 1;
+  const sz = cornerId === 'BR' || cornerId === 'BL' ? -1 : 1;
+  const cutDir: 'left' | 'right' =
+    cornerId === 'BR' || cornerId === 'TL' ? 'right' : 'left';
+
+  return baseSteps.map((step, idx) => {
+    const stageNum = Math.min(6, Math.max(1, idx + 1)) as SvbStageNumber;
+    const labels = getStageLabelsForDirection(stageNum, cutDir);
+    return {
+      ...step,
+      targetPocketId: cornerId,
+      label: `Stage ${stageNum} · ${labels.compactLabel}`,
+      tip: `Ball ${idx + 1}/${baseSteps.length} (${cornerId}): ${labels.compactLabel}`,
+      balls: step.balls.map((bp) => ({
+        ...bp,
+        nx: bp.nx * sx,
+        nz: bp.nz * sz,
+      })),
+    };
+  });
+}
+
+/**
+ * Builds a smooth, guaranteed-inside-rails shot for the interactive Cut-Angle Slider (0°..55°)
+ * targeting ANY of the 4 corner pockets with either a Left Cut or a Right Cut!
+ */
+export function buildAngleLabShot(
+  table: TableGeometry,
+  cornerId: CornerPocketId,
+  cutAngleDeg: number,
+  cutSide: 'left' | 'right'
+): {
+  balls: BallState[];
+  targetPocketId: PocketId;
+  targetBallId: number;
+  tip: string;
+} {
+  const pocket = table.pockets.find((p) => p.id === cornerId) ?? table.pockets[2];
+  const margin = BALL_RADIUS * 2.15;
+  const maxX = table.halfL - margin;
+  const maxZ = table.halfW - margin;
+
+  // Place object ball comfortably along a 34° inward approach vector (avoids 45° tangent-line scratches!)
+  const inwardX = pocket.aimX > 0 ? -1 : 1;
+  const inwardZ = pocket.aimZ > 0 ? -1 : 1;
+  const approachRad = (34 * Math.PI) / 180;
+  const distOP = Math.min(0.56, table.width * 0.48);
+  const ox = pocket.aimX + inwardX * Math.cos(approachRad) * distOP;
+  const oz = pocket.aimZ + inwardZ * Math.sin(approachRad) * distOP;
+
+  const toPx = pocket.aimX - ox;
+  const toPz = pocket.aimZ - oz;
+  const lenOP = Math.hypot(toPx, toPz) || 1;
+  const ux = toPx / lenOP;
+  const uz = toPz / lenOP;
+
+  const gx = ox - ux * 2 * BALL_RADIUS;
+  const gz = oz - uz * 2 * BALL_RADIUS;
+
+  const clampedDeg = Math.max(0, Math.min(55, cutAngleDeg));
+  const pocketAngle = Math.atan2(uz, ux);
+  // Left cut => cue aims at pocketAngle + cutRad; Right cut => cue aims at pocketAngle - cutRad
+  const cutRad = (clampedDeg * Math.PI) / 180;
+  const cueAimRad = cutSide === 'left' ? pocketAngle + cutRad : pocketAngle - cutRad;
+  const backX = -Math.cos(cueAimRad);
+  const backZ = -Math.sin(cueAimRad);
+
+  // Clamp cue ball distance safely inside rails via exact ray-box intersection
+  let maxRayT = Math.min(0.72, table.length * 0.34);
+  if (Math.abs(backX) > 1e-5) {
+    const tx = ((backX > 0 ? maxX : -maxX) - gx) / backX;
+    if (tx > 0) maxRayT = Math.min(maxRayT, tx);
+  }
+  if (Math.abs(backZ) > 1e-5) {
+    const tz = ((backZ > 0 ? maxZ : -maxZ) - gz) / backZ;
+    if (tz > 0) maxRayT = Math.min(maxRayT, tz);
+  }
+  const distCG = Math.max(0.26, maxRayT);
+
+  const cx = gx + backX * distCG;
+  const cz = gz + backZ * distCG;
+
+  return {
+    balls: [createBall(0, cx, cz), createBall(1, ox, oz)],
+    targetPocketId: cornerId,
+    targetBallId: 1,
+    tip: `Angle Lab (${cornerId} · ${cutSide === 'left' ? 'Left Cut' : 'Right Cut'} · ${clampedDeg.toFixed(0)}°)`,
+  };
+}
+
 

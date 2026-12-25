@@ -9,6 +9,7 @@ import {
   computeSvbShaftAim,
   evaluateBlindAim,
 } from '../aiming/aiming';
+import { BUILTIN_DRILLS, instantiateDrillBalls } from '../drills/drills';
 
 describe('3D Pool Physics Engine', () => {
   const table7 = buildTableGeometry('7ft', 'standard');
@@ -230,7 +231,7 @@ describe('3D Pool Physics Engine', () => {
     const s7 = computeSvbShaftAim(obj, 0, 6.5, 'right', tip13mm);
     expect(s7.referenceEdge).toBe('shaft-right');
     expect(s7.usesCueBallEdge).toBe(false);
-    expect(s7.shortCue).toContain('Kugel-Mitte');
+    expect(s7.shortCue).toContain('Mitte');
 
     // 22.7° right cut -> outside (left) ferrule edge flush with OB left outer edge
     const s23 = computeSvbShaftAim(obj, 0, 22.7, 'right', tip13mm);
@@ -282,5 +283,43 @@ describe('3D Pool Physics Engine', () => {
     expect(i50.referenceEdge).toBe('cueball-left');
     expect(i50.usesCueBallEdge).toBe(true);
     expect(i50.shortCue).toContain('Weiße-Kante');
+  });
+
+  it('pockets all 4 SVB Simplified video drills (including all 6 balls of the arc drill) cleanly on 7ft Brunswick table', () => {
+    const brunswick7 = buildTableGeometry('7ft', 'brunswick');
+    const svbIds = [
+      'svb-stage-1-low',
+      'svb-stage-2-medium',
+      'svb-stage-3-steep',
+      'svb-video-arc',
+    ];
+    for (const id of svbIds) {
+      const drill = BUILTIN_DRILLS.find((d) => d.id === id);
+      expect(drill).toBeDefined();
+      const balls = instantiateDrillBalls(drill!, brunswick7);
+      const pocket = brunswick7.pockets.find((p) => p.id === drill!.targetPocketId)!;
+      const objectBalls = balls.filter((b) => b.id > 0);
+      for (const ob of objectBalls) {
+        const shotOpts = {
+          speed: drill!.recommendedSpeed,
+          tipX: 0,
+          tipY: 0,
+          elevationDeg: 2,
+          shaftType: 'wood' as const,
+          enableThrow: true,
+          enableSquirt: true,
+        };
+        const analysis = computeAimAnalysis(balls, brunswick7, ob, pocket, shotOpts)!;
+        expect(analysis).not.toBeNull();
+        const sim = simulateShotHeadless(
+          balls,
+          brunswick7,
+          { ...shotOpts, aimAngle: analysis.compensatedAimAngle },
+          ob.id
+        );
+        expect(sim.events.firstHitBallId).toBe(ob.id);
+        expect(sim.events.pocketedIds).toContain(ob.id);
+      }
+    }
   });
 });

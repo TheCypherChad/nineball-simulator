@@ -391,6 +391,7 @@ export function App() {
     positionZone,
     isSimulating,
     editMode,
+    lockedPocketId,
   });
 
   renderStateRef.current = {
@@ -409,6 +410,7 @@ export function App() {
     positionZone,
     isSimulating,
     editMode,
+    lockedPocketId,
   };
 
   // Safe ball movement inside Ball-Editor mode
@@ -476,6 +478,36 @@ export function App() {
       onSelectBall: (bid) => {
         setPreferredBallId(bid);
         setBlindEval(null);
+        const rs = renderStateRef.current;
+        const cue = ballsRef.current.find((b) => b.id === 0 && !b.pocketed);
+        const obj = ballsRef.current.find((b) => b.id === bid && !b.pocketed);
+        if (cue && obj) {
+          const direct = Math.atan2(obj.z - cue.z, obj.x - cue.x);
+          if (rs.trainingMode === 'blind') {
+            const offsetDeg = (Math.random() > 0.5 ? 1 : -1) * (3.2 + Math.random() * 3.5);
+            setAimAngle(normalizeAngle(direct + (offsetDeg * Math.PI) / 180));
+          } else {
+            const { targetPocket: tp } = selectTargetBallAndPocket(
+              ballsRef.current,
+              tableGeometry,
+              direct,
+              bid,
+              rs.lockedPocketId
+            );
+            const an = tp
+              ? computeAimAnalysis(ballsRef.current, tableGeometry, obj, tp, {
+                  speed: 2.0,
+                  tipX: 0,
+                  tipY: 0,
+                  elevationDeg: 2,
+                  shaftType: rs.profile.shaftType,
+                  enableThrow: false,
+                  enableSquirt: false,
+                })
+              : null;
+            setAimAngle(an ? an.geometricAimAngle : direct);
+          }
+        }
         showToast(`Zielkugel gewählt: Kugel ${bid}`);
       },
       onMoveBall: handleMoveBall,

@@ -184,32 +184,32 @@ export function computeSvbShaftAim(
       // ~27°..33°: Half-Ball anchor (Queue-Mitte direkt auf Außenkante!)
       referenceEdge = 'center';
       referenceOffsetM = 0;
-      shortCue = `Queue-Mitte → ${obEdgeWord}`;
-      detail = `Klassischer 30°-Anker: Mitte deiner Ferrule direkt auf die ${obEdgeWord} der Kugel.`;
+      shortCue = `SVB Stufe 2: Mitte → ${obEdgeWord}`;
+      detail = `SVB Stufe 2/3 (30°-Anker): Queue-Mitte direkt auf die ${obEdgeWord} der Kugel.`;
     } else if (Math.abs(d - (R - halfTip)) <= 0.0032) {
       // ~19.5°..26°: Outside shaft edge flush with object ball outer edge (~22.7° on 13mm!)
       referenceEdge = cueSideSign < 0 ? 'shaft-left' : 'shaft-right';
       referenceOffsetM = cueSideSign * halfTip;
-      shortCue = `${outsideWord} Ferrule-Kante → ${obEdgeWord}`;
-      detail = `SVB 23°-Anker: ${outsideWord} Kante deines 13-mm-Oberteils bündig an die ${obEdgeWord}.`;
+      shortCue = `SVB Stufe 2: ${outsideWord} Ferrule → ${obEdgeWord}`;
+      detail = `SVB Stufe 2/3 (23°-Anker): ${outsideWord} Kante deiner 13-mm-Ferrule bündig an die ${obEdgeWord} (Video-Kurzregel: etwas voller als Mitte→Kante).`;
     } else if (d >= R + halfTip * 0.45) {
       // ~33°..39°: Classic SVB Inside-Shaft-Edge on Object Ball Outer Edge (~37.9° on 13mm!)
       referenceEdge = insideSign > 0 ? 'shaft-right' : 'shaft-left';
       referenceOffsetM = insideSign * halfTip;
-      shortCue = `${insideWord} Ferrule-Kante → ${obEdgeWord}`;
-      detail = `SVB 38°-Anker: ${insideWord} Kante deiner 13-mm-Ferrule direkt an die ${obEdgeWord}.`;
+      shortCue = `SVB Stufe 3: ${insideWord} Ferrule → ${obEdgeWord}`;
+      detail = `SVB Stufe 3/3 (38°-Anker): ${insideWord} Kante deiner 13-mm-Ferrule bündig an die ${obEdgeWord} (Queue bleibt mittig auf der Weißen!).`;
     } else {
       // ~3°..20°: Inside shaft edge pointing cleanly onto the front face of the object ball!
       referenceEdge = insideSign > 0 ? 'shaft-right' : 'shaft-left';
       referenceOffsetM = insideSign * halfTip;
       const offsetFromObCenterMm = Math.max(0, (d - halfTip) * 1000);
       if (offsetFromObCenterMm < 2.2) {
-        shortCue = `${insideWord} Ferrule-Kante → Kugel-Mitte`;
-        detail = `SVB 7°-Anker: ${insideWord} Kante der 13-mm-Ferrule direkt auf Kugel-Mitte.`;
+        shortCue = `SVB Stufe 1: ${insideWord} Ferrule → Mitte`;
+        detail = `SVB Stufe 1/3 (<10°): Video-Kurzregel „Mitte → blauer Kontaktpunkt“ (exakt bei 7°: ${insideWord} Ferrule auf Kugel-Mitte).`;
       } else {
         const fracOfHalf = Math.min(95, Math.round((offsetFromObCenterMm / (R * 1000)) * 100));
-        shortCue = `${insideWord} Ferrule → ${fracOfHalf}% Richtung Kante`;
-        detail = `${insideWord} Kante der Ferrule ca. ${offsetFromObCenterMm.toFixed(0)} mm neben Kugel-Mitte (${fracOfHalf}% zur ${obEdgeWord}).`;
+        shortCue = `SVB Stufe 1–2: ${insideWord} Ferrule → ${fracOfHalf}% Kante`;
+        detail = `Übergang Stufe 1→2: ${insideWord} Ferrule-Kante ca. ${offsetFromObCenterMm.toFixed(0)} mm neben Kugel-Mitte (${fracOfHalf}% zur ${obEdgeWord}).`;
       }
     }
   } else {
@@ -220,7 +220,7 @@ export function computeSvbShaftAim(
     const overlapMm = Math.max(0.5, (2 * R - d) * 1000);
     const overlapPct = Math.max(2, Math.round((overlapMm / (2 * R * 1000)) * 100));
     shortCue = `${insideWord} Weiße-Kante → ${overlapPct}% Überlappung`;
-    detail = `Zu dünn fürs Oberteil (>38°): Nutze die ${insideWord.toLowerCase()} Kante der Weißen — sie überlappt die ${obEdgeWord} um ${overlapMm.toFixed(1)} mm (${overlapPct}%).`;
+    detail = `Über SVB-Grenze (>38°): Wechsel auf Video 2 (${insideWord.toLowerCase()} Kante der Weißen — ${overlapMm.toFixed(1)} mm / ${overlapPct}% Überlappung).`;
   }
 
   // Compute exact 3D anchor point on the front visible surface of the object ball where that reference line hits!

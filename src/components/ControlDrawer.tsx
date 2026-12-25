@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  AimingSystem,
   BALL_COLORS,
   PlayerProfile,
   POCKET_SPECS,
@@ -523,9 +524,70 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
             </>
           )}
 
-          {/* TAB 3: PROFILE (BODY HEIGHT, STANCE, SHAFT, PHYSICS) */}
+          {/* TAB 3: PROFILE (AIMING SYSTEM, BODY HEIGHT, STANCE, SHAFT, PHYSICS) */}
           {tab === 'profile' && (
             <>
+              {/* Aiming System (SVB / Edge of Shaft vs. Ghost Ball) */}
+              <div className="p-3.5 rounded-xl bg-gradient-to-br from-orange-500/15 via-slate-900 to-pink-500/10 border border-orange-400/35 space-y-2.5">
+                <div>
+                  <div className="text-xs font-bold text-white">
+                    Zielsystem (Standard-Ansicht)
+                  </div>
+                  <div className="text-[10px] text-slate-300 mt-0.5">
+                    SVB / Ferrule-Kante statt Ghost Ball – schaltet ab &gt;38° automatisch auf die Weißen-Kante um.
+                  </div>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(
+                    [
+                      { id: 'svb', label: 'SVB / Shaft', sub: 'Kanten-Zielen' },
+                      { id: 'ghost', label: 'Ghost Ball', sub: 'Klassisch' },
+                      { id: 'both', label: 'Beide', sub: 'Vergleich' },
+                    ] as { id: AimingSystem; label: string; sub: string }[]
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => onUpdateProfile({ aimingSystem: opt.id })}
+                      className={`p-2 rounded-lg border text-left transition ${
+                        (profile.aimingSystem ?? 'svb') === opt.id
+                          ? 'bg-orange-500/25 border-orange-400 text-white'
+                          : 'bg-slate-950/80 border-slate-800 text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      <div className="text-[11px] font-bold">{opt.label}</div>
+                      <div className="text-[9px] opacity-80">{opt.sub}</div>
+                    </button>
+                  ))}
+                </div>
+
+                {/* Calibrated SVB Anchor Cheat-Sheet for active shaft */}
+                <div className="rounded-lg bg-slate-950/80 border border-slate-800 p-2.5 space-y-1 text-[10px]">
+                  <div className="font-semibold text-orange-300">
+                    SVB-Anker für dein {SHAFT_SPECS[profile.shaftType].shortLabel} (
+                    {(SHAFT_SPECS[profile.shaftType].tipDiameter * 1000).toFixed(0)} mm):
+                  </div>
+                  <div className="grid grid-cols-[44px_1fr] gap-y-0.5 text-slate-300">
+                    <span className="font-mono text-orange-200">
+                      ~{profile.shaftType === 'wood' ? '7°' : '6°'}
+                    </span>
+                    <span>Innen-Ferrule → Kugel-Mitte</span>
+                    <span className="font-mono text-orange-200">
+                      ~{profile.shaftType === 'wood' ? '23°' : '23°'}
+                    </span>
+                    <span>Außen-Ferrule → Außenkante</span>
+                    <span className="font-mono text-sky-300">30°</span>
+                    <span>Queue-Mitte → Außenkante (1/2 Ball)</span>
+                    <span className="font-mono text-orange-200">
+                      ~{profile.shaftType === 'wood' ? '38°' : '37°'}
+                    </span>
+                    <span>Innen-Ferrule → Außenkante (SVB-Max)</span>
+                    <span className="font-mono text-pink-300">&gt;38°</span>
+                    <span>Innenkante der Weißen (Überlappung)</span>
+                  </div>
+                </div>
+              </div>
+
               {/* Body Height */}
               <div className="p-3.5 rounded-xl bg-slate-900 border border-slate-800 space-y-2.5">
                 <div className="flex justify-between items-baseline">

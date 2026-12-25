@@ -1,4 +1,4 @@
-import { BALL_RADIUS } from '../physics/constants';
+import { BALL_RADIUS, SHAFT_SPECS } from '../physics/constants';
 import {
   BallState,
   ShotInput,
@@ -13,6 +13,29 @@ export interface FractionalAimInfo {
   cutDirection: 'straight' | 'left' | 'right'; // Direction object ball cuts relative to cue line
 }
 
+export type SvbReferenceEdge =
+  | 'center'
+  | 'shaft-left'
+  | 'shaft-right'
+  | 'cueball-left'
+  | 'cueball-right';
+
+export interface SvbShaftAimInfo {
+  /** Which physical edge on the cue/cue-ball to sight along (switches from shaft edge to cue-ball edge on thin cuts > ~38°!) */
+  referenceEdge: SvbReferenceEdge;
+  /** Lateral offset (meters) of that reference edge from cue center (+ = right, - = left) */
+  referenceOffsetM: number;
+  /** Whether we've "run out of room on the shaft" and switched to Edge of Cue Ball (Video 2) */
+  usesCueBallEdge: boolean;
+  /** Short clear German instruction for the HUD (e.g. "Rechte Ferrule → Linke Kante") */
+  shortCue: string;
+  /** Detailed explanation of the exact physical alignment on the object ball */
+  detail: string;
+  /** Exact 3D anchor point on the object ball where the reference edge aligns */
+  anchorX: number;
+  anchorZ: number;
+}
+
 export interface AimAnalysis {
   targetBall: BallState;
   targetPocket: PocketGeometry;
@@ -25,6 +48,7 @@ export interface AimAnalysis {
   throwShiftDeg: number; // Difference between compensated and geometric angle
   tangentAngle: number; // 90-degree stun line for cue ball departure
   fraction: FractionalAimInfo;
+  svb: SvbShaftAimInfo;
   isPossible: boolean; // False if cut angle > 85° (back-cut / blocked)
   distanceCueToGhostM: number;
   distanceObjToPocketM: number;
@@ -80,6 +104,141 @@ export function computeFractionInfo(
     overlapPercent,
     cutAngleDeg: absDeg,
     cutDirection,
+  };
+}
+
+/**
+ * Computes the exact SVB / Edge-of-Shaft & Edge-of-Cue-Ball visual anchor calibrated
+ * to the player's actual shaft tip diameter (13.0 mm for McDermott Lucky L10!).
+ *
+ * Geometry (for a cut to the RIGHT, where cue aims to the LEFT of object-ball center by d = 2R*sin(cut)):
+ * - 0°..~38° (while shaft/ferrule edge still overlaps the object ball!):
+ *   Uses the INSIDE edge of the ferrule/shaft (right edge for right cut, left edge for left cut)
+ *   or shaft center / outside edge aligned to a concrete landmark on the object ball.
+ *   Key McDermott L10 (13 mm) landmarks:
+ *     -  6.5° -> Inside Ferrule Edge on Object Ball Center
+ *     - 22.7° -> Outside Ferrule Edge flush with Object Ball Outer Edge
+ *     - 30.0° -> Cue Center directly on Object Ball Outer Edge (Half-Ball)
+ *     - 37.9° -> Inside Ferrule Edge flush with Object Ball Outer Edge (classic SVB anchor!)
+ * - > 38° ("Run out of room on the shaft" — Edge of Shaft Aiming Visuals):
+ *   Automatically switches to the INSIDE EDGE OF THE CUE BALL (±28.575 mm) overlapping the object ball!
+ */
+export function computeSvbShaftAim(
+  objBall: BallState,
+  idealAimAngle: number,
+  cutAngleDeg: number,
+  cutDirection: 'straight' | 'left' | 'right',
+  tipDiameterM: number
+): SvbShaftAimInfo {
+  const halfTip = tipDiameterM * 0.5;
+  const R = BALL_RADIUS;
+  const sinCut = Math.sin((Math.min(89, cutAngleDeg) * Math.PI) / 180);
+  // Lateral shift magnitude d = 2R * sin(cut) between cue line and object ball center
+  const d = 2 * R * sinCut;
+
+  // Right unit vector perpendicular to idealAimAngle: r = (-sin, cos)
+  const rx = -Math.sin(idealAimAngle);
+  const rz = Math.cos(idealAimAngle);
+  // Front unit vector toward cue ball along -idealAimAngle (to place anchor dot on front visible face of object ball)
+  const backX = -Math.cos(idealAimAngle);
+  const backZ = -Math.sin(idealAimAngle);
+
+  // Straight shot
+  if (cutDirection === 'straight' || cutAngleDeg < 3.0) {
+    return {
+      referenceEdge: 'center',
+      referenceOffsetM: 0,
+      usesCueBallEdge: false,
+      shortCue: 'Queue-Mitte → Kugel-Mitte',
+      detail: 'Gerader Stoß: Mitte deiner 13-mm-Ferrule exakt auf Mitte Objektball.',
+      anchorX: objBall.x + backX * R,
+      anchorZ: objBall.z + backZ * R,
+    };
+  }
+
+  // If cutting RIGHT, cue line is to the LEFT of object ball center (sign = -1 along right vector).
+  // The "inside" edge (closer to object ball center) is the RIGHT edge (+1) for right cut, LEFT edge (-1) for left cut.
+  const cueSideSign = cutDirection === 'right' ? -1 : 1; // Side of object ball where cue aims
+  const insideSign = -cueSideSign; // +1 (right edge) for right cut, -1 (left edge) for left cut
+  const insideWord = insideSign > 0 ? 'Rechte' : 'Linke';
+  const outsideWord = insideSign > 0 ? 'Linke' : 'Rechte';
+  const obEdgeWord = cueSideSign < 0 ? 'linke Außenkante' : 'rechte Außenkante';
+
+  // Max angle where the inside ferrule edge still touches the object ball outer edge:
+  // d_max_shaft = R + halfTip (~35.075 mm on 13mm L10 => ~37.9°!)
+  const maxShaftD = R + halfTip;
+
+  let referenceEdge: SvbReferenceEdge;
+  let referenceOffsetM: number;
+  let usesCueBallEdge = false;
+  let shortCue: string;
+  let detail: string;
+
+  if (d <= maxShaftD + 0.002) {
+    // Zone A: Ferrule / Shaft Edge Aiming (0° .. ~39°)
+    // Distance from object ball center (signed along cueSideSign) where the INSIDE shaft edge lands:
+    // insideShaftPosOnOB = cueSideSign * (d - halfTip)
+    // Special ultra-clean anchors:
+    if (Math.abs(d - R) <= 0.0032) {
+      // ~27°..33°: Half-Ball anchor (Queue-Mitte direkt auf Außenkante!)
+      referenceEdge = 'center';
+      referenceOffsetM = 0;
+      shortCue = `Queue-Mitte → ${obEdgeWord}`;
+      detail = `Klassischer 30°-Anker: Mitte deiner Ferrule direkt auf die ${obEdgeWord} der Kugel.`;
+    } else if (Math.abs(d - (R - halfTip)) <= 0.0032) {
+      // ~19.5°..26°: Outside shaft edge flush with object ball outer edge (~22.7° on 13mm!)
+      referenceEdge = cueSideSign < 0 ? 'shaft-left' : 'shaft-right';
+      referenceOffsetM = cueSideSign * halfTip;
+      shortCue = `${outsideWord} Ferrule-Kante → ${obEdgeWord}`;
+      detail = `SVB 23°-Anker: ${outsideWord} Kante deines 13-mm-Oberteils bündig an die ${obEdgeWord}.`;
+    } else if (d >= R + halfTip * 0.45) {
+      // ~33°..39°: Classic SVB Inside-Shaft-Edge on Object Ball Outer Edge (~37.9° on 13mm!)
+      referenceEdge = insideSign > 0 ? 'shaft-right' : 'shaft-left';
+      referenceOffsetM = insideSign * halfTip;
+      shortCue = `${insideWord} Ferrule-Kante → ${obEdgeWord}`;
+      detail = `SVB 38°-Anker: ${insideWord} Kante deiner 13-mm-Ferrule direkt an die ${obEdgeWord}.`;
+    } else {
+      // ~3°..20°: Inside shaft edge pointing cleanly onto the front face of the object ball!
+      referenceEdge = insideSign > 0 ? 'shaft-right' : 'shaft-left';
+      referenceOffsetM = insideSign * halfTip;
+      const offsetFromObCenterMm = Math.max(0, (d - halfTip) * 1000);
+      if (offsetFromObCenterMm < 2.2) {
+        shortCue = `${insideWord} Ferrule-Kante → Kugel-Mitte`;
+        detail = `SVB 7°-Anker: ${insideWord} Kante der 13-mm-Ferrule direkt auf Kugel-Mitte.`;
+      } else {
+        const fracOfHalf = Math.min(95, Math.round((offsetFromObCenterMm / (R * 1000)) * 100));
+        shortCue = `${insideWord} Ferrule → ${fracOfHalf}% Richtung Kante`;
+        detail = `${insideWord} Kante der Ferrule ca. ${offsetFromObCenterMm.toFixed(0)} mm neben Kugel-Mitte (${fracOfHalf}% zur ${obEdgeWord}).`;
+      }
+    }
+  } else {
+    // Zone B: Thin Cuts (> ~39°) — "Run out of room on the shaft" -> Edge of Cue Ball!
+    usesCueBallEdge = true;
+    referenceEdge = insideSign > 0 ? 'cueball-right' : 'cueball-left';
+    referenceOffsetM = insideSign * R;
+    const overlapMm = Math.max(0.5, (2 * R - d) * 1000);
+    const overlapPct = Math.max(2, Math.round((overlapMm / (2 * R * 1000)) * 100));
+    shortCue = `${insideWord} Weiße-Kante → ${overlapPct}% Überlappung`;
+    detail = `Zu dünn fürs Oberteil (>38°): Nutze die ${insideWord.toLowerCase()} Kante der Weißen — sie überlappt die ${obEdgeWord} um ${overlapMm.toFixed(1)} mm (${overlapPct}%).`;
+  }
+
+  // Compute exact 3D anchor point on the front visible surface of the object ball where that reference line hits!
+  // Lateral coordinate on object ball along right vector r:
+  const lateralOnObj = cueSideSign * d + referenceOffsetM;
+  const clampedLat = Math.max(-R * 0.99, Math.min(R * 0.99, lateralOnObj));
+  const frontDepth = Math.sqrt(Math.max(0, R * R - clampedLat * clampedLat));
+
+  const anchorX = objBall.x + rx * clampedLat + backX * frontDepth;
+  const anchorZ = objBall.z + rz * clampedLat + backZ * frontDepth;
+
+  return {
+    referenceEdge,
+    referenceOffsetM,
+    usesCueBallEdge,
+    shortCue,
+    detail,
+    anchorX,
+    anchorZ,
   };
 }
 
@@ -241,6 +400,14 @@ export function computeAimAnalysis(
   const throwShiftDeg =
     (normalizeAngle(compensatedAimAngle - geometricAimAngle) * 180) / Math.PI;
 
+  const svb = computeSvbShaftAim(
+    targetBall,
+    geometricAimAngle,
+    fraction.cutAngleDeg,
+    fraction.cutDirection,
+    SHAFT_SPECS[shotPreview.shaftType].tipDiameter
+  );
+
   return {
     targetBall,
     targetPocket,
@@ -253,6 +420,7 @@ export function computeAimAnalysis(
     throwShiftDeg,
     tangentAngle: exactTangentAngle,
     fraction,
+    svb,
     isPossible,
     distanceCueToGhostM,
     distanceObjToPocketM: distObjToPocketM,

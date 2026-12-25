@@ -27,6 +27,7 @@ export interface SceneRenderState {
   cuePullback: number; // 0 .. 0.35 m
   cueVisible: boolean;
   showGhostBall: boolean;
+  showSvbOverlay: boolean;
   showThrowLine: boolean;
   showCueAimLine: boolean;
   showShaftGuides: boolean;
@@ -83,6 +84,8 @@ export class SceneManager {
   private targetTraceLine: THREE.Line;
   private shaftLeftLine: THREE.Line;
   private shaftRightLine: THREE.Line;
+  private svbActiveRefLine: THREE.Line;
+  private svbAnchorMesh: THREE.Mesh;
   private predictedCueLine: THREE.Line;
   private posZoneDisc: THREE.Mesh;
   private posZoneRing: THREE.Mesh;
@@ -258,6 +261,12 @@ export class SceneManager {
     this.targetTraceLine = this.createOverlayLine('#fde047', 0.8, false);
     this.shaftLeftLine = this.createOverlayLine('#fb923c', 0.82, true);
     this.shaftRightLine = this.createOverlayLine('#fb923c', 0.82, true);
+    this.svbActiveRefLine = this.createOverlayLine('#fb923c', 0.96, false);
+    const svbAnchorGeo = new THREE.SphereGeometry(0.0068, 16, 12);
+    const svbAnchorMat = new THREE.MeshBasicMaterial({ color: '#fb923c' });
+    this.svbAnchorMesh = new THREE.Mesh(svbAnchorGeo, svbAnchorMat);
+    this.svbAnchorMesh.visible = false;
+    this.overlayGroup.add(this.svbAnchorMesh);
     this.predictedCueLine = this.createOverlayLine('#2dd4bf', 0.85, true);
 
     // 9-Ball Green Position Leave Zone on the cloth (unit radius = 1, scaled dynamically)
@@ -517,21 +526,30 @@ export class SceneManager {
       }
     }
 
-    // 4. Update Aiming Overlays (Ghost Ball, Contact Point, Lines, Throw, Blind Eval)
+    // 4. Update Aiming Overlays (Ghost Ball, SVB Ferrule/Cue-Ball Edge, Contact Point, Lines, Throw)
     const analysis = state.aimAnalysis;
-    const showHelpers =
-      Boolean(cueBall && analysis && analysis.isPossible && !state.isSimulating) &&
-      (state.showGhostBall || Boolean(state.blindEvaluation));
+    const canShowAnyHelper = Boolean(
+      cueBall && analysis && analysis.isPossible && !state.isSimulating
+    );
+    const showGhost =
+      canShowAnyHelper && (state.showGhostBall || Boolean(state.blindEvaluation));
+    const showSvb =
+      canShowAnyHelper && (state.showSvbOverlay || Boolean(state.blindEvaluation));
 
-    if (showHelpers && cueBall && analysis) {
-      this.ghostBallMesh.visible = true;
-      this.ghostBallMesh.position.set(analysis.ghostX, BALL_RADIUS, analysis.ghostZ);
+    if (canShowAnyHelper && (showGhost || showSvb) && cueBall && analysis) {
+      // Translucent Ghost Ball sphere & floor ring (ONLY in 'ghost' or 'both' mode!)
+      this.ghostBallMesh.visible = showGhost;
+      this.ghostRingMesh.visible = showGhost;
+      if (showGhost) {
+        this.ghostBallMesh.position.set(analysis.ghostX, BALL_RADIUS, analysis.ghostZ);
+        this.ghostRingMesh.position.set(analysis.ghostX, 0.0022, analysis.ghostZ);
+      }
 
-      this.ghostRingMesh.visible = true;
-      this.ghostRingMesh.position.set(analysis.ghostX, 0.0022, analysis.ghostZ);
-
-      this.contactDotMesh.visible = true;
-      this.contactDotMesh.position.set(analysis.contactX, BALL_RADIUS, analysis.contactZ);
+      // White contact point dot on the object ball (always helpful in Contact view & Ghost/SVB!)
+      this.contactDotMesh.visible = showGhost || state.cameraMode === 'contact';
+      if (this.contactDotMesh.visible) {
+        this.contactDotMesh.position.set(analysis.contactX, BALL_RADIUS, analysis.contactZ);
+      }
 
       this.updateLinePoints(
         this.cueToGhostLine,
@@ -539,9 +557,10 @@ export class SceneManager {
           new THREE.Vector3(cueBall.x, 0.003, cueBall.z),
           new THREE.Vector3(analysis.ghostX, 0.003, analysis.ghostZ),
         ],
-        true
+        showGhost
       );
 
+      // Emerald object-ball-to-pocket line (helpful in both Ghost & SVB!)
       this.updateLinePoints(
         this.objToPocketLine,
         [
@@ -563,12 +582,14 @@ export class SceneManager {
             analysis.ghostZ + Math.sin(analysis.tangentAngle) * tanLen
           ),
         ],
-        analysis.fraction.cutAngleDeg > 2
+        showGhost && analysis.fraction.cutAngleDeg > 2
       );
 
-      // Amber Throw/Squirt compensated aim line when shift is noticeable (>= 0.35 deg)
+      // Amber Throw/Squirt compensated aim line
       const showThrow =
-        state.showThrowLine && Math.abs(analysis.throwShiftDeg) >= 0.35;
+        state.showThrowLine &&
+        showGhost &&
+        Math.abs(analysis.throwShiftDeg) >= 0.35;
       const compLen = analysis.distanceCueToGhostM + 0.06;
       this.updateLinePoints(
         this.throwCompLine,
@@ -582,6 +603,49 @@ export class SceneManager {
         ],
         showThrow
       );
+
+      // SVB / Edge-of-Shaft & Edge-of-Cue-Ball active visual overlay!
+      if (showSvb) {
+        const svb = analysis.svb;
+        const svbColor = svb.usesCueBallEdge ? '#f472b6' : '#fb923c'; // Pink = Cue Ball Edge (>38°), Orange = Ferrule Edge
+        (this.svbAnchorMesh.material as THREE.MeshBasicMaterial).color.set(svbColor);
+        (this.svbActiveRefLine.material as THREE.LineBasicMaterial).color.set(svbColor);
+
+        // Glowing target anchor dot right on the visible front/edge of the Object Ball!
+        this.svbAnchorMesh.visible = true;
+        this.svbAnchorMesh.position.set(svb.anchorX, BALL_RADIUS, svb.anchorZ);
+
+        // Live sighting line extending from the ACTIVE edge (Ferrule edge OR Cue-Ball outer edge)
+        // along the user's CURRENT aimAngle so you literally align your edge onto the glowing dot!
+        const dx = Math.cos(state.aimAngle);
+        const dz = Math.sin(state.aimAngle);
+        const rx = -dz;
+        const rz = dx;
+        const off = svb.referenceOffsetM;
+        const lineLen = Math.min(analysis.distanceCueToGhostM + 0.14, 2.2);
+        const startBack = svb.usesCueBallEdge ? 0 : 0.18; // Start slightly back along shaft ferrule!
+        const yLine = BALL_RADIUS * 0.96;
+
+        this.updateLinePoints(
+          this.svbActiveRefLine,
+          [
+            new THREE.Vector3(
+              cueBall.x - dx * startBack + rx * off,
+              yLine,
+              cueBall.z - dz * startBack + rz * off
+            ),
+            new THREE.Vector3(
+              cueBall.x + dx * lineLen + rx * off,
+              yLine,
+              cueBall.z + dz * lineLen + rz * off
+            ),
+          ],
+          true
+        );
+      } else {
+        this.svbAnchorMesh.visible = false;
+        this.svbActiveRefLine.visible = false;
+      }
     } else {
       this.ghostBallMesh.visible = false;
       this.ghostRingMesh.visible = false;
@@ -590,6 +654,8 @@ export class SceneManager {
       this.objToPocketLine.visible = false;
       this.tangentLine.visible = false;
       this.throwCompLine.visible = false;
+      this.svbAnchorMesh.visible = false;
+      this.svbActiveRefLine.visible = false;
     }
 
     // Current user cue aim line (shown in Learn mode, hidden during Blind mode before reveal)
@@ -658,7 +724,7 @@ export class SceneManager {
       this.targetTraceLine.visible = false;
     }
 
-    // 13mm McDermott Shaft-Edge Comparison Guides (parallel lines from left/right tip edges!)
+    // 13mm McDermott Shaft-Edge Comparison Guides (both parallel left/right edges!)
     if (
       cueBall &&
       state.showShaftGuides &&
@@ -752,7 +818,7 @@ export class SceneManager {
       `${ballSig}#${state.aimAngle.toFixed(5)}#${state.cameraMode}#${this.standingOrbitYaw.toFixed(4)}` +
       `#${state.profile.heightCm},${state.profile.eyeHeightAboveCueCm},${state.profile.eyeDistanceBehindCueBallCm},${state.profile.eyeLateralOffsetMm},${state.profile.fovDeg},${state.profile.shaftType},${state.profile.showMeaslesDots}` +
       `#${state.tipX.toFixed(2)},${state.tipY.toFixed(2)},${state.elevationDeg},${state.cuePullback.toFixed(4)}` +
-      `#${state.cueVisible},${state.showGhostBall},${state.showThrowLine},${state.showCueAimLine},${state.showShaftGuides},${state.editMode}` +
+      `#${state.cueVisible},${state.showGhostBall},${state.showSvbOverlay},${state.showThrowLine},${state.showCueAimLine},${state.showShaftGuides},${state.editMode}` +
       `#${state.positionZone ? `${state.positionZone.x.toFixed(2)},${state.positionZone.z.toFixed(2)}` : ''}` +
       `#${predLen}:${predLast}` +
       `#${state.aimAnalysis?.targetPocket.id ?? ''},${state.aimAnalysis?.targetBall.id ?? ''},${state.blindEvaluation?.diagnosis ?? ''}` +

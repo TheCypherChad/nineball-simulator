@@ -3,6 +3,7 @@ export type PocketDifficulty = 'standard' | 'brunswick' | 'tight';
 export type ShaftType = 'wood' | 'low-deflection';
 export type CameraMode = 'queue' | 'standing' | 'contact' | 'topdown' | 'pocket';
 export type TrainingMode = 'learn' | 'blind' | 'free';
+export type AimingSystem = 'svb' | 'ghost' | 'both';
 export type StancePreset = 'low' | 'medium' | 'upright' | 'custom';
 
 // Exact WPA / Aramith Pool Specifications (SI meters & kilograms)
@@ -119,6 +120,7 @@ export interface PlayerProfile {
   enableSquirt: boolean;
   showMeaslesDots: boolean;
   showShaftGuides: boolean; // 13mm McDermott shaft-edge comparison vs Ghost Ball
+  aimingSystem: AimingSystem; // 'svb' (Edge of Shaft / Cue Ball), 'ghost', or 'both'
   showCuePathPreview: boolean; // Full cue-ball deflection/spin path preview
   showPositionZone: boolean; // Green 9-Ball target leave zone on cloth
   soundEnabled: boolean; // Realistic Web Audio billiard acoustics
@@ -136,6 +138,7 @@ export const DEFAULT_PLAYER_PROFILE: PlayerProfile = {
   enableSquirt: true,
   showMeaslesDots: true,
   showShaftGuides: false,
+  aimingSystem: 'svb',
   showCuePathPreview: true,
   showPositionZone: true,
   soundEnabled: true,

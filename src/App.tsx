@@ -16,6 +16,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import {
+  AimingSystem,
   BALL_RADIUS,
   CameraMode,
   PlayerProfile,
@@ -644,6 +645,14 @@ export function App() {
 
       // 3. Render 3D Scene
       const inBlindUnrevealed = rs.trainingMode === 'blind' && !rs.blindEval;
+      const aimSys: AimingSystem = rs.profile.aimingSystem ?? 'svb';
+      const helpersActive =
+        rs.trainingMode === 'learn'
+          ? rs.showGhostBall
+          : rs.trainingMode === 'blind'
+            ? Boolean(rs.blindEval)
+            : false;
+
       mgr.syncState(
         {
           balls: ballsRef.current,
@@ -656,11 +665,9 @@ export function App() {
           cuePullback,
           cueVisible: !simRunningRef.current && !rs.editMode,
           showGhostBall:
-            rs.trainingMode === 'learn'
-              ? rs.showGhostBall
-              : rs.trainingMode === 'blind'
-                ? Boolean(rs.blindEval)
-                : false,
+            helpersActive && (aimSys === 'ghost' || aimSys === 'both'),
+          showSvbOverlay:
+            helpersActive && (aimSys === 'svb' || aimSys === 'both'),
           showThrowLine: rs.trainingMode !== 'free',
           showCueAimLine: !inBlindUnrevealed && rs.trainingMode !== 'free',
           showShaftGuides:
@@ -816,7 +823,7 @@ export function App() {
       showToast(
         useThrowComp
           ? 'Auf Throw-korrigierte Linie ausgerichtet'
-          : 'Exakt auf Ghost Ball ausgerichtet'
+          : 'Exakt auf Ideallinie ausgerichtet'
       );
     },
     [aimAnalysis, trainingMode, showToast]
@@ -1249,7 +1256,7 @@ export function App() {
         {/* LIVE AIMING TELEMETRY PILL */}
         {!hideTelemetry && aimAnalysis && !editMode && (
           <div className="flex justify-center">
-            <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 px-3.5 py-1.5 rounded-full bg-slate-950/80 border border-slate-700/70 backdrop-blur-md shadow-xl text-xs max-w-full">
+            <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-x-2 gap-y-1 px-3 py-1.5 rounded-2xl sm:rounded-full bg-slate-950/85 border border-slate-700/75 backdrop-blur-md shadow-xl text-xs max-w-full">
               <span className="font-bold text-sky-300">
                 {aimAnalysis.fraction.label}
               </span>
@@ -1257,10 +1264,31 @@ export function App() {
               <span className="font-mono text-slate-200">
                 {aimAnalysis.fraction.cutAngleDeg.toFixed(1)}°
               </span>
-              <span className="hidden sm:inline text-slate-500">·</span>
-              <span className="hidden sm:inline text-slate-300">
-                {aimAnalysis.fraction.overlapPercent}% Überlappung
-              </span>
+
+              {(profile.aimingSystem ?? 'svb') !== 'ghost' && (
+                <>
+                  <span className="text-slate-500">·</span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full border text-[11px] font-bold ${
+                      aimAnalysis.svb.usesCueBallEdge
+                        ? 'bg-pink-500/20 border-pink-400/60 text-pink-200'
+                        : 'bg-orange-500/20 border-orange-400/60 text-orange-200'
+                    }`}
+                    title={aimAnalysis.svb.detail}
+                  >
+                    {aimAnalysis.svb.shortCue}
+                  </span>
+                </>
+              )}
+
+              {(profile.aimingSystem ?? 'svb') === 'ghost' && (
+                <>
+                  <span className="hidden sm:inline text-slate-500">·</span>
+                  <span className="hidden sm:inline text-slate-300">
+                    {aimAnalysis.fraction.overlapPercent}% Überlappung
+                  </span>
+                </>
+              )}
 
               {Math.abs(aimAnalysis.throwShiftDeg) >= 0.35 && (
                 <>
@@ -1279,32 +1307,41 @@ export function App() {
               )}
 
               {trainingMode === 'learn' && (
-                <>
+                <div className="flex items-center gap-1 ml-0.5">
+                  <div className="flex items-center rounded-full bg-slate-900/90 border border-slate-700/80 p-0.5">
+                    {(
+                      [
+                        { id: 'svb', label: 'SVB' },
+                        { id: 'ghost', label: 'Ghost' },
+                        { id: 'both', label: 'Beide' },
+                      ] as { id: AimingSystem; label: string }[]
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => handleUpdateProfile({ aimingSystem: opt.id })}
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold transition ${
+                          (profile.aimingSystem ?? 'svb') === opt.id
+                            ? opt.id === 'ghost'
+                              ? 'bg-sky-400 text-slate-950'
+                              : 'bg-orange-400 text-slate-950'
+                            : 'text-slate-400 hover:text-white'
+                        }`}
+                        title={`Zielsystem: ${opt.label}`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
                   <button
                     type="button"
                     onClick={() => handleSnapToGhost(false)}
-                    className="ml-1 px-2 py-0.5 rounded-full bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/40 text-sky-200 text-[10px] font-semibold"
-                    title="Exakt auf Ghost Ball zentrieren"
+                    className="px-2 py-0.5 rounded-full bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/40 text-sky-200 text-[10px] font-semibold"
+                    title="Exakt auf Ideallinie zentrieren"
                   >
-                    Ghost
+                    Ausrichten
                   </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleUpdateProfile({
-                        showShaftGuides: !profile.showShaftGuides,
-                      })
-                    }
-                    className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold transition ${
-                      profile.showShaftGuides
-                        ? 'bg-orange-500/25 border-orange-400/70 text-orange-200'
-                        : 'bg-slate-800/70 border-slate-700 text-slate-400 hover:text-slate-200'
-                    }`}
-                    title="13 mm McDermott Oberteil-Kanten-Projektion vs. Ghost Ball ein-/ausblenden"
-                  >
-                    13mm Shaft
-                  </button>
-                </>
+                </div>
               )}
             </div>
           </div>
@@ -1333,12 +1370,25 @@ export function App() {
               }`}
             >
               <div className="text-xs sm:text-sm font-bold">{blindEval.diagnosis}</div>
+              {aimAnalysis && (profile.aimingSystem ?? 'svb') !== 'ghost' && (
+                <div
+                  className={`text-[11px] font-semibold mt-0.5 ${
+                    aimAnalysis.svb.usesCueBallEdge ? 'text-pink-300' : 'text-orange-300'
+                  }`}
+                >
+                  SVB-Anker: {aimAnalysis.svb.shortCue}
+                </div>
+              )}
               <div className="text-[11px] opacity-85 mt-0.5">
                 {blindEval.wouldPocket
                   ? 'Dieser Stoß fällt sauber in die Tasche!'
                   : 'Mit diesem Zielpunkt würde der Ball vorbeigehen.'}{' '}
                 <span className="text-sky-300">
-                  (Blau = Ghost Ball, Rot/Grün = Dein Ziel)
+                  {(profile.aimingSystem ?? 'svb') === 'svb'
+                    ? '(Orange/Pink = SVB-Kante, Rot/Grün = Dein Ziel)'
+                    : (profile.aimingSystem ?? 'svb') === 'both'
+                      ? '(Orange/Pink = SVB, Blau = Ghost Ball, Rot/Grün = Dein Ziel)'
+                      : '(Blau = Ghost Ball, Rot/Grün = Dein Ziel)'}
                 </span>
               </div>
             </div>
@@ -1449,9 +1499,12 @@ export function App() {
 
       {/* BOTTOM CONTROL DOCK */}
       <div className="pointer-events-none absolute bottom-0 left-0 right-0 z-20 p-2.5 sm:p-4 flex flex-col items-center gap-2">
-        {activeTip && !blindEval && !isSimulating && (
-          <div className="hidden md:block px-3 py-1 rounded-full bg-slate-950/60 border border-slate-800/70 text-[11px] text-slate-400 backdrop-blur-sm">
-            {activeTip} ·{' '}
+        {(activeTip || aimAnalysis) && !blindEval && !isSimulating && (
+          <div className="hidden md:block px-3 py-1 rounded-full bg-slate-950/70 border border-slate-800/70 text-[11px] text-slate-300 backdrop-blur-sm max-w-[92vw] truncate">
+            {(profile.aimingSystem ?? 'svb') !== 'ghost' && aimAnalysis
+              ? aimAnalysis.svb.detail
+              : activeTip}{' '}
+            ·{' '}
             <span className="text-slate-500">
               {SHAFT_SPECS[profile.shaftType].shortLabel} · Tasten: 1–5 Kameras · N Zufall · ←/→ Feinzielen · Leertaste Stoß
             </span>
@@ -1459,7 +1512,7 @@ export function App() {
         )}
 
         <div className="pointer-events-auto w-full max-w-4xl flex flex-wrap items-center justify-between gap-2">
-          {/* Left: Ghost Ball, Edit Balls, Reset, 0.25x Replay */}
+          {/* Left: Aiming Helper Toggle, Edit Balls, Reset, 0.25x Replay */}
           <div className="flex items-center gap-1.5">
             {trainingMode === 'learn' && (
               <button
@@ -1467,17 +1520,25 @@ export function App() {
                 onClick={() => setShowGhostBall((v) => !v)}
                 className={`p-2 sm:px-3 sm:py-2 rounded-full border backdrop-blur-md text-xs font-semibold flex items-center gap-1.5 shadow-lg transition ${
                   showGhostBall
-                    ? 'bg-sky-500/20 border-sky-400/60 text-sky-200'
+                    ? (profile.aimingSystem ?? 'svb') === 'ghost'
+                      ? 'bg-sky-500/20 border-sky-400/60 text-sky-200'
+                      : 'bg-orange-500/20 border-orange-400/60 text-orange-200'
                     : 'bg-slate-950/80 border-slate-700/70 text-slate-400'
                 }`}
-                title="Ghost Ball ein-/ausblenden (Taste G)"
+                title="Zielhilfen (SVB / Ghost Ball) ein-/ausblenden (Taste G)"
               >
                 {showGhostBall ? (
                   <Eye className="w-4 h-4" />
                 ) : (
                   <EyeOff className="w-4 h-4" />
                 )}
-                <span className="hidden sm:inline">Ghost</span>
+                <span className="hidden sm:inline">
+                  {(profile.aimingSystem ?? 'svb') === 'svb'
+                    ? 'SVB'
+                    : (profile.aimingSystem ?? 'svb') === 'both'
+                      ? 'Hilfen'
+                      : 'Ghost'}
+                </span>
               </button>
             )}
 

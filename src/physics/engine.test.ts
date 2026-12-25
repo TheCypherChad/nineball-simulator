@@ -2,7 +2,12 @@ import { describe, expect, it } from 'bun:test';
 import { BALL_RADIUS } from './constants';
 import { buildTableGeometry } from './geometry';
 import { createBall, simulateShotHeadless } from './engine';
-import { computeAimAnalysis, computeFractionInfo, evaluateBlindAim } from '../aiming/aiming';
+import {
+  computeAimAnalysis,
+  computeFractionInfo,
+  computeSvbShaftAim,
+  evaluateBlindAim,
+} from '../aiming/aiming';
 
 describe('3D Pool Physics Engine', () => {
   const table7 = buildTableGeometry('7ft', 'standard');
@@ -209,5 +214,43 @@ describe('3D Pool Physics Engine', () => {
 
     expect(evalPerfect.wouldPocket).toBe(true);
     expect(evalPerfect.grade).toBe('perfect');
+  });
+
+  it('computes calibrated SVB Ferrule-Edge anchors (0°–38°) and switches to Cue-Ball Edge (>38°) on 13 mm McDermott L10', () => {
+    const obj = createBall(1, 0.3, 0);
+    const tip13mm = 0.013;
+
+    // 0° straight -> center
+    const s0 = computeSvbShaftAim(obj, 0, 0, 'straight', tip13mm);
+    expect(s0.referenceEdge).toBe('center');
+    expect(s0.usesCueBallEdge).toBe(false);
+
+    // 6.5° right cut -> inside (right) ferrule edge on OB center
+    const s7 = computeSvbShaftAim(obj, 0, 6.5, 'right', tip13mm);
+    expect(s7.referenceEdge).toBe('shaft-right');
+    expect(s7.usesCueBallEdge).toBe(false);
+    expect(s7.shortCue).toContain('Kugel-Mitte');
+
+    // 22.7° right cut -> outside (left) ferrule edge flush with OB left outer edge
+    const s23 = computeSvbShaftAim(obj, 0, 22.7, 'right', tip13mm);
+    expect(s23.referenceEdge).toBe('shaft-left');
+    expect(s23.usesCueBallEdge).toBe(false);
+
+    // 30° right cut -> shaft center directly on OB outer edge (half ball)
+    const s30 = computeSvbShaftAim(obj, 0, 30.0, 'right', tip13mm);
+    expect(s30.referenceEdge).toBe('center');
+    expect(s30.usesCueBallEdge).toBe(false);
+
+    // 37.9° right cut -> inside (right) ferrule edge flush with OB left outer edge (SVB max shaft anchor)
+    const s38 = computeSvbShaftAim(obj, 0, 37.9, 'right', tip13mm);
+    expect(s38.referenceEdge).toBe('shaft-right');
+    expect(s38.usesCueBallEdge).toBe(false);
+    expect(s38.shortCue).toContain('Außenkante');
+
+    // 52° thin cut -> runs out of room on shaft -> automatically switches to inside edge of Cue Ball
+    const s52 = computeSvbShaftAim(obj, 0, 52.0, 'right', tip13mm);
+    expect(s52.referenceEdge).toBe('cueball-right');
+    expect(s52.usesCueBallEdge).toBe(true);
+    expect(s52.shortCue).toContain('Weiße-Kante');
   });
 });

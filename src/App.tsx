@@ -844,8 +844,7 @@ export function App() {
           showGhostBall:
             helpersActive && (aimSys === 'ghost' || aimSys === 'both'),
           showSvbOverlay:
-            helpersActive &&
-            (aimSys === 'svb' || aimSys === 'inside-edge' || aimSys === 'both'),
+            helpersActive && (aimSys === 'svb' || aimSys === 'both'),
           showThrowLine: rs.trainingMode !== 'free',
           showCueAimLine: !inBlindUnrevealed && rs.trainingMode !== 'free',
           showShaftGuides:
@@ -1351,12 +1350,11 @@ export function App() {
           : 'Power';
 
   const hideTelemetry = trainingMode === 'blind' && !blindEval;
-  const activeAimSys: AimingSystem = profile.aimingSystem ?? 'svb';
-  const activeEdgeInfo = aimAnalysis
-    ? activeAimSys === 'inside-edge'
-      ? aimAnalysis.insideEdge
-      : aimAnalysis.svb
-    : null;
+  const activeAimSys: AimingSystem =
+    profile.aimingSystem === 'ghost' || profile.aimingSystem === 'both'
+      ? profile.aimingSystem
+      : 'svb';
+  const activeEdgeInfo = aimAnalysis ? aimAnalysis.svb : null;
 
   return (
     <div className="relative w-full h-[100dvh] overflow-hidden bg-[#0a0f18] select-none">
@@ -1538,7 +1536,6 @@ export function App() {
                     {(
                       [
                         { id: 'svb', label: 'SVB' },
-                        { id: 'inside-edge', label: 'Innenkante' },
                         { id: 'ghost', label: 'Ghost' },
                         { id: 'both', label: 'Beide' },
                       ] as { id: AimingSystem; label: string }[]
@@ -1554,11 +1551,7 @@ export function App() {
                               : 'bg-orange-400 text-slate-950'
                             : 'text-slate-400 hover:text-white'
                         }`}
-                        title={
-                          opt.id === 'inside-edge'
-                            ? 'Video-2-Modus: Immer Innenkante + Abstand zum blauen Kontaktpunkt'
-                            : `Zielsystem: ${opt.label}`
-                        }
+                        title={`Zielsystem: ${opt.label}`}
                       >
                         {opt.label}
                       </button>
@@ -1664,7 +1657,6 @@ export function App() {
                     activeEdgeInfo.usesCueBallEdge ? 'text-pink-300' : 'text-orange-300'
                   }`}
                 >
-                  {activeAimSys === 'inside-edge' ? 'Innenkante' : 'SVB-Anker'}:{' '}
                   {activeEdgeInfo.shortCue}
                 </div>
               )}
@@ -1673,7 +1665,7 @@ export function App() {
                   ? 'Dieser Stoß fällt sauber in die Tasche!'
                   : 'Mit diesem Zielpunkt würde der Ball vorbeigehen.'}{' '}
                 <span className="text-sky-300">
-                  {activeAimSys === 'svb' || activeAimSys === 'inside-edge'
+                  {activeAimSys === 'svb'
                     ? '(Blauer Punkt = Kontaktpunkt, Orange/Pink = Kante, Rot/Grün = Dein Ziel)'
                     : activeAimSys === 'both'
                       ? '(Blau = Ghost + Kontaktpunkt, Orange/Pink = SVB, Rot/Grün = Dein Ziel)'
@@ -1814,7 +1806,7 @@ export function App() {
                       : 'bg-orange-500/20 border-orange-400/60 text-orange-200'
                     : 'bg-slate-950/80 border-slate-700/70 text-slate-400'
                 }`}
-                title="Zielhilfen (SVB / Innenkante / Ghost Ball) ein-/ausblenden (Taste G)"
+                title="Zielhilfen (SVB / Ghost Ball) ein-/ausblenden (Taste G)"
               >
                 {showGhostBall ? (
                   <Eye className="w-4 h-4" />
@@ -1824,11 +1816,9 @@ export function App() {
                 <span className="hidden sm:inline">
                   {activeAimSys === 'svb'
                     ? 'SVB'
-                    : activeAimSys === 'inside-edge'
-                      ? 'Kante'
-                      : activeAimSys === 'both'
-                        ? 'Hilfen'
-                        : 'Ghost'}
+                    : activeAimSys === 'both'
+                      ? 'Hilfen'
+                      : 'Ghost'}
                 </span>
               </button>
             )}

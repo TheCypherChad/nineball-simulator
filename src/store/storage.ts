@@ -64,7 +64,15 @@ export function loadProfile(): PlayerProfile {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.profile);
     if (!raw) return { ...DEFAULT_PLAYER_PROFILE };
-    return { ...DEFAULT_PLAYER_PROFILE, ...JSON.parse(raw) };
+    const merged = { ...DEFAULT_PLAYER_PROFILE, ...JSON.parse(raw) };
+    if (
+      merged.aimingSystem !== 'svb' &&
+      merged.aimingSystem !== 'ghost' &&
+      merged.aimingSystem !== 'both'
+    ) {
+      merged.aimingSystem = 'svb';
+    }
+    return merged;
   } catch {
     return { ...DEFAULT_PLAYER_PROFILE };
   }

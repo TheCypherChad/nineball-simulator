@@ -5,7 +5,6 @@ import { createBall, simulateShotHeadless } from './engine';
 import {
   computeAimAnalysis,
   computeFractionInfo,
-  computeInsideEdgeAim,
   computeSvbShaftAim,
   evaluateBlindAim,
 } from '../aiming/aiming';
@@ -222,74 +221,44 @@ describe('3D Pool Physics Engine', () => {
     expect(evalPerfect.grade).toBe('perfect');
   });
 
-  it('computes calibrated SVB Ferrule-Edge anchors (0°–38°) and switches to Cue-Ball Edge (>38°) on 13 mm McDermott L10', () => {
+  it('computes all 6 gapless SVB stages (0°–52°) calibrated to 13 mm McDermott L10', () => {
     const obj = createBall(1, 0.3, 0);
     const tip13mm = 0.013;
 
-    // 0° straight -> center
-    const s0 = computeSvbShaftAim(obj, 0, 0, 'straight', tip13mm);
-    expect(s0.referenceEdge).toBe('center');
-    expect(s0.usesCueBallEdge).toBe(false);
+    // Stufe 1 (0–4°): Center -> Contact Point
+    const s1 = computeSvbShaftAim(obj, 0, 1.0, 'straight', tip13mm);
+    expect(s1.referenceEdge).toBe('center');
+    expect(s1.shortCue).toContain('Stufe 1');
 
-    // 6.5° right cut -> inside (right) ferrule edge on OB center
-    const s7 = computeSvbShaftAim(obj, 0, 6.5, 'right', tip13mm);
-    expect(s7.referenceEdge).toBe('shaft-right');
-    expect(s7.usesCueBallEdge).toBe(false);
-    expect(s7.shortCue).toContain('Mitte');
+    // Stufe 2 (4–15°): Inside Edge -> Contact Point
+    const s2 = computeSvbShaftAim(obj, 0, 10.0, 'left', tip13mm);
+    expect(s2.referenceEdge).toBe('shaft-left');
+    expect(s2.shortCue).toContain('Stufe 2');
 
-    // 22.7° right cut -> outside (left) ferrule edge flush with OB left outer edge
-    const s23 = computeSvbShaftAim(obj, 0, 22.7, 'right', tip13mm);
-    expect(s23.referenceEdge).toBe('shaft-left');
-    expect(s23.usesCueBallEdge).toBe(false);
+    // Stufe 3 (15–23°): Outside Edge -> Outer Edge
+    const s3 = computeSvbShaftAim(obj, 0, 20.0, 'left', tip13mm);
+    expect(s3.referenceEdge).toBe('shaft-right');
+    expect(s3.shortCue).toContain('Stufe 3');
 
-    // 30° right cut -> shaft center directly on OB outer edge (half ball)
-    const s30 = computeSvbShaftAim(obj, 0, 30.0, 'right', tip13mm);
-    expect(s30.referenceEdge).toBe('center');
-    expect(s30.usesCueBallEdge).toBe(false);
+    // Stufe 4 (23–31°): Center -> Outer Edge
+    const s4 = computeSvbShaftAim(obj, 0, 28.0, 'left', tip13mm);
+    expect(s4.referenceEdge).toBe('center');
+    expect(s4.shortCue).toContain('Stufe 4');
 
-    // 37.9° right cut -> inside (right) ferrule edge flush with OB left outer edge (SVB max shaft anchor)
-    const s38 = computeSvbShaftAim(obj, 0, 37.9, 'right', tip13mm);
-    expect(s38.referenceEdge).toBe('shaft-right');
-    expect(s38.usesCueBallEdge).toBe(false);
-    expect(s38.shortCue).toContain('Außenkante');
+    // Stufe 5 (31–39°): Inside Edge -> Outer Edge
+    const s5 = computeSvbShaftAim(obj, 0, 37.0, 'left', tip13mm);
+    expect(s5.referenceEdge).toBe('shaft-left');
+    expect(s5.usesCueBallEdge).toBe(false);
+    expect(s5.shortCue).toContain('Stufe 5');
 
-    // 52° thin cut -> runs out of room on shaft -> automatically switches to inside edge of Cue Ball
-    const s52 = computeSvbShaftAim(obj, 0, 52.0, 'right', tip13mm);
-    expect(s52.referenceEdge).toBe('cueball-right');
-    expect(s52.usesCueBallEdge).toBe(true);
-    expect(s52.shortCue).toContain('Weiße-Kante');
+    // Stufe 6 (>39°): Inside Edge of Cue Ball (pink)
+    const s6 = computeSvbShaftAim(obj, 0, 52.0, 'left', tip13mm);
+    expect(s6.referenceEdge).toBe('cueball-left');
+    expect(s6.usesCueBallEdge).toBe(true);
+    expect(s6.shortCue).toContain('Stufe 6');
   });
 
-  it('keeps Innenkante (Video 2) strictly on the inside shaft edge up to 38° and reports exact mm offset from Contact Point', () => {
-    const obj = createBall(1, 0.3, 0);
-    const tip13mm = 0.013;
-
-    // 13.2° left cut -> left shaft edge lands directly on the Contact Point (~0 mm diff!)
-    const i13 = computeInsideEdgeAim(obj, 0, 13.2, 'left', tip13mm);
-    expect(i13.referenceEdge).toBe('shaft-left');
-    expect(i13.usesCueBallEdge).toBe(false);
-    expect(i13.shortCue).toContain('Kontaktpunkt');
-
-    // 22.6° left cut (user screenshot!) -> stays on LEFT shaft edge (never jumps to right edge!) and shows +4.5 mm outside Contact Point
-    const i23 = computeInsideEdgeAim(obj, 0, 22.6, 'left', tip13mm);
-    expect(i23.referenceEdge).toBe('shaft-left');
-    expect(i23.usesCueBallEdge).toBe(false);
-    expect(i23.shortCue).toContain('+4.5 mm');
-
-    // 30° left cut -> stays on LEFT shaft edge (+7.8 mm outside Contact Point)
-    const i30 = computeInsideEdgeAim(obj, 0, 30.0, 'left', tip13mm);
-    expect(i30.referenceEdge).toBe('shaft-left');
-    expect(i30.usesCueBallEdge).toBe(false);
-    expect(i30.shortCue).toContain('+7.8 mm');
-
-    // 50° thin left cut -> automatically switches to LEFT edge of Cue Ball
-    const i50 = computeInsideEdgeAim(obj, 0, 50.0, 'left', tip13mm);
-    expect(i50.referenceEdge).toBe('cueball-left');
-    expect(i50.usesCueBallEdge).toBe(true);
-    expect(i50.shortCue).toContain('Weiße-Kante');
-  });
-
-  it('pockets all 4 SVB Simplified video drills (including all 6 sequential single-ball steps) cleanly on 7ft Brunswick table', () => {
+  it('pockets all 4 SVB drills and maps Parcours balls 1..6 1:1 to Stufe 1..6 cleanly on 7ft Brunswick table', () => {
     const brunswick7 = buildTableGeometry('7ft', 'brunswick');
     const svbIds = [
       'svb-stage-1-low',
@@ -320,8 +289,7 @@ describe('3D Pool Physics Engine', () => {
         expect(stepSets.length).toBe(6);
       }
 
-      for (const step of stepSets) {
-        // Every sequential step must have ONLY cue ball + 1 active object ball!
+      stepSets.forEach((step, idx) => {
         expect(step.balls.length).toBe(2);
         const pocket = brunswick7.pockets.find((p) => p.id === step.pocketId)!;
         const ob = step.balls.find((b) => b.id === step.targetBallId)!;
@@ -336,6 +304,9 @@ describe('3D Pool Physics Engine', () => {
         };
         const analysis = computeAimAnalysis(step.balls, brunswick7, ob, pocket, shotOpts)!;
         expect(analysis).not.toBeNull();
+        if (id === 'svb-video-arc') {
+          expect(analysis.svb.shortCue).toContain(`Stufe ${idx + 1}`);
+        }
         const sim = simulateShotHeadless(
           step.balls,
           brunswick7,
@@ -344,7 +315,8 @@ describe('3D Pool Physics Engine', () => {
         );
         expect(sim.events.firstHitBallId).toBe(ob.id);
         expect(sim.events.pocketedIds).toContain(ob.id);
-      }
+        expect(sim.events.cueScratched).toBe(false);
+      });
     }
   });
 });

@@ -534,16 +534,15 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                     Zielsystem (Standard-Ansicht)
                   </div>
                   <div className="text-[10px] text-slate-300 mt-0.5">
-                    Blauer Punkt = wahrer Kontaktpunkt · Orange = Ferrule-Kante · Pink (&gt;38°) = Weißen-Kante.
+                    Blauer Punkt = Kontaktpunkt · Orange = Ferrule-Kante · Pink (&gt;38°) = Weißen-Kante.
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-1.5">
+                <div className="grid grid-cols-3 gap-1.5">
                   {(
                     [
-                      { id: 'svb', label: 'SVB (Video 1)', sub: '5-Punkt auf Außenkante' },
-                      { id: 'inside-edge', label: 'Innenkante (Video 2)', sub: 'Immer Innenkante + mm' },
+                      { id: 'svb', label: 'SVB (6 Stufen)', sub: '0°–52° lückenlos' },
                       { id: 'ghost', label: 'Ghost Ball', sub: 'Klassisch' },
-                      { id: 'both', label: 'Beide', sub: 'SVB + Ghost Vergleich' },
+                      { id: 'both', label: 'Beide', sub: 'Vergleich' },
                     ] as { id: AimingSystem; label: string; sub: string }[]
                   ).map((opt) => (
                     <button
@@ -562,29 +561,25 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                   ))}
                 </div>
 
-                {/* Calibrated SVB Anchor Cheat-Sheet for active shaft */}
+                {/* Calibrated 6-Stage Gapless SVB Cheat-Sheet for active shaft */}
                 <div className="rounded-lg bg-slate-950/80 border border-slate-800 p-2.5 space-y-1 text-[10px]">
                   <div className="font-semibold text-orange-300">
-                    Anker für dein {SHAFT_SPECS[profile.shaftType].shortLabel} (
+                    Deine 6 lückenlosen Stufen ({SHAFT_SPECS[profile.shaftType].shortLabel} ·{' '}
                     {(SHAFT_SPECS[profile.shaftType].tipDiameter * 1000).toFixed(0)} mm):
                   </div>
-                  <div className="grid grid-cols-[44px_1fr] gap-y-0.5 text-slate-300">
-                    <span className="font-mono text-sky-300">
-                      ~{profile.shaftType === 'wood' ? '13°' : '12°'}
-                    </span>
-                    <span>Innen-Ferrule = exakt Kontaktpunkt!</span>
-                    <span className="font-mono text-orange-200">
-                      ~{profile.shaftType === 'wood' ? '23°' : '23°'}
-                    </span>
-                    <span>Außen-Ferrule → Außenkante (+4,5 mm)</span>
-                    <span className="font-mono text-sky-300">30°</span>
-                    <span>Queue-Mitte → Außenkante (1/2 Ball)</span>
-                    <span className="font-mono text-orange-200">
-                      ~{profile.shaftType === 'wood' ? '38°' : '37°'}
-                    </span>
-                    <span>Innen-Ferrule → Außenkante (SVB-Max)</span>
-                    <span className="font-mono text-pink-300">&gt;38°</span>
-                    <span>Innenkante der Weißen (Überlappung)</span>
+                  <div className="grid grid-cols-[54px_1fr] gap-y-0.5 text-slate-300">
+                    <span className="font-mono text-sky-300">1 · 0–6°</span>
+                    <span>Center → Contact Point</span>
+                    <span className="font-mono text-orange-200">2 · 2–14°</span>
+                    <span>Innenkante → Contact Point</span>
+                    <span className="font-mono text-orange-200">3 · 16–22°</span>
+                    <span>Außenkante → Außenkante</span>
+                    <span className="font-mono text-sky-300">4 · 22–30°</span>
+                    <span>Center → Außenkante</span>
+                    <span className="font-mono text-orange-200">5 · 30–38°</span>
+                    <span>Innenkante → Außenkante</span>
+                    <span className="font-mono text-pink-300">6 · &gt;38°</span>
+                    <span>Weißen-Kante (Überlappung)</span>
                   </div>
                 </div>
               </div>

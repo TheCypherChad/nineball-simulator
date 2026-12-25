@@ -3,7 +3,7 @@ export type PocketDifficulty = 'standard' | 'brunswick' | 'tight';
 export type ShaftType = 'wood' | 'low-deflection';
 export type CameraMode = 'queue' | 'standing' | 'contact' | 'topdown' | 'pocket';
 export type TrainingMode = 'learn' | 'blind' | 'free';
-export type AimingSystem = 'svb' | 'inside-edge' | 'ghost' | 'both';
+export type AimingSystem = 'svb' | 'ghost' | 'both';
 export type StancePreset = 'low' | 'medium' | 'upright' | 'custom';
 
 // Exact WPA / Aramith Pool Specifications (SI meters & kilograms)

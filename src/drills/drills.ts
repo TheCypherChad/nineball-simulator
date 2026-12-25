@@ -76,12 +76,12 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
   },
   {
     id: 'svb-video-arc',
-    name: 'SVB Video-Parcours: Kugel 1→6 nacheinander (1°–52°)',
+    name: 'SVB 6-Stufen-Parcours: Kugel 1→6 nacheinander (0°–52°)',
     category: 'Schnitt',
     difficulty: 'Mittel',
     description:
-      'Serien-Modus wie im Video: Immer nur 1 Kugel sichtbar (1→6). Nach jedem Stoß legt sich die Weiße automatisch an den Start zurück – bei Treffer kommt direkt die nächste Kugel!',
-    tip: 'Kugel 1/6 (~1°): SVB Stufe 1 – Queue-Mitte direkt auf den blauen Kontaktpunkt.',
+      'Deine 6 lückenlosen Stufen nacheinander (1→6): Immer nur 1 Kugel sichtbar, Weiße legt sich nach jedem Stoß automatisch wieder an den Start!',
+    tip: 'Stufe 1 (1°): Center → Contact Point.',
     targetPocketId: 'TR',
     targetBallId: 1,
     recommendedSpeed: 2.0,
@@ -91,8 +91,8 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
     ],
     sequenceSteps: [
       {
-        label: '1 · Gerade (~1°)',
-        tip: 'Kugel 1/6 (~1°): SVB Stufe 1 – Queue-Mitte exakt auf den blauen Kontaktpunkt.',
+        label: 'Stufe 1 · Center → Contact Point',
+        tip: 'Kugel 1/6 (~1°): Stufe 1 – Center → blauer Contact Point.',
         targetBallId: 1,
         targetPocketId: 'TR',
         balls: [
@@ -101,8 +101,8 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
         ],
       },
       {
-        label: '2 · Klein (~10°)',
-        tip: 'Kugel 2/6 (~10°): SVB Stufe 1 (<10°) – Kontaktpunkt holen (Taste 5), runter, kurz stoppen, stoßen.',
+        label: 'Stufe 2 · Linke Kante → Contact Point',
+        tip: 'Kugel 2/6 (~10°): Stufe 2 – Linke Ferrule-Kante → blauer Contact Point.',
         targetBallId: 2,
         targetPocketId: 'TR',
         balls: [
@@ -111,8 +111,8 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
         ],
       },
       {
-        label: '3 · Mittel (~21°)',
-        tip: 'Kugel 3/6 (~21°): SVB Stufe 2 – Rechte Ferrule-Kante bündig an die rechte Außenkante (oder leicht voller als Mitte→Kante).',
+        label: 'Stufe 3 · Rechte Kante → Außenkante',
+        tip: 'Kugel 3/6 (~21°): Stufe 3 – Rechte Ferrule-Kante bündig an die rechte Außenkante.',
         targetBallId: 3,
         targetPocketId: 'TR',
         balls: [
@@ -121,28 +121,28 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
         ],
       },
       {
-        label: '4 · Halber Ball (~31°)',
-        tip: 'Kugel 4/6 (~31°): SVB Stufe 2 (Klassiker) – Queue-Mitte direkt auf die rechte Außenkante der 4!',
+        label: 'Stufe 4 · Center → Außenkante',
+        tip: 'Kugel 4/6 (~28°): Stufe 4 – Center (Queue-Mitte) direkt auf die rechte Außenkante.',
         targetBallId: 4,
         targetPocketId: 'TR',
         balls: [
           { id: 0, nx: -0.44, nz: 0.24 },
-          { id: 4, nx: 0.41, nz: -0.05 },
+          { id: 4, nx: 0.395, nz: -0.075 },
         ],
       },
       {
-        label: '5 · Steil (~38°)',
-        tip: 'Kugel 5/6 (~38°): SVB Stufe 3 – Linke Ferrule-Kante bündig an die rechte Außenkante der 5!',
+        label: 'Stufe 5 · Linke Kante → Außenkante',
+        tip: 'Kugel 5/6 (~37°): Stufe 5 – Linke Ferrule-Kante bündig an die rechte Außenkante.',
         targetBallId: 5,
         targetPocketId: 'TR',
         balls: [
           { id: 0, nx: -0.44, nz: 0.24 },
-          { id: 5, nx: 0.47, nz: 0.025 },
+          { id: 5, nx: 0.46, nz: 0.01 },
         ],
       },
       {
-        label: '6 · Dünn (~52°)',
-        tip: 'Kugel 6/6 (~52°): Über SVB-Grenze (>38°) – automatischer Wechsel auf die pinke Innenkante der Weißen!',
+        label: 'Stufe 6 · Weißen-Kante (>38°)',
+        tip: 'Kugel 6/6 (~52°): Stufe 6 – Pinke Innenkante der Weißen (Überlappung).',
         targetBallId: 6,
         targetPocketId: 'TR',
         balls: [
@@ -198,8 +198,8 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
     targetBallId: 1,
     recommendedSpeed: 1.9,
     balls: [
-      { id: 0, nx: -0.24, nz: -0.36 },
-      { id: 1, nx: 0.34, nz: -0.26 },
+      { id: 0, nx: -0.44, nz: 0.24 },
+      { id: 1, nx: 0.46, nz: 0.01 },
     ],
     positionZone: { nx: 0.42, nz: 0.22, radiusM: 0.16, label: 'Ablage Fußbande' },
   },

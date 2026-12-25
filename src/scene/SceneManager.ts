@@ -608,12 +608,9 @@ export class SceneManager {
         showThrow
       );
 
-      // SVB / Innenkante (Video 2) & Edge-of-Cue-Ball active visual overlay!
+      // SVB 6-Stage Ferrule-Edge & Cue-Ball-Edge active visual overlay!
       if (showSvb) {
-        const svb =
-          state.profile.aimingSystem === 'inside-edge'
-            ? analysis.insideEdge
-            : analysis.svb;
+        const svb = analysis.svb;
         const svbColor = svb.usesCueBallEdge ? '#f472b6' : '#fb923c'; // Pink = Cue Ball Edge (>38°), Orange = Ferrule Edge
         (this.svbAnchorMesh.material as THREE.MeshBasicMaterial).color.set(svbColor);
         (this.svbActiveRefLine.material as THREE.LineBasicMaterial).color.set(svbColor);

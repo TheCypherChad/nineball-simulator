@@ -667,7 +667,8 @@ export function App() {
           showGhostBall:
             helpersActive && (aimSys === 'ghost' || aimSys === 'both'),
           showSvbOverlay:
-            helpersActive && (aimSys === 'svb' || aimSys === 'both'),
+            helpersActive &&
+            (aimSys === 'svb' || aimSys === 'inside-edge' || aimSys === 'both'),
           showThrowLine: rs.trainingMode !== 'free',
           showCueAimLine: !inBlindUnrevealed && rs.trainingMode !== 'free',
           showShaftGuides:
@@ -1131,6 +1132,12 @@ export function App() {
           : 'Power';
 
   const hideTelemetry = trainingMode === 'blind' && !blindEval;
+  const activeAimSys: AimingSystem = profile.aimingSystem ?? 'svb';
+  const activeEdgeInfo = aimAnalysis
+    ? activeAimSys === 'inside-edge'
+      ? aimAnalysis.insideEdge
+      : aimAnalysis.svb
+    : null;
 
   return (
     <div className="relative w-full h-[100dvh] overflow-hidden bg-[#0a0f18] select-none">
@@ -1265,23 +1272,23 @@ export function App() {
                 {aimAnalysis.fraction.cutAngleDeg.toFixed(1)}°
               </span>
 
-              {(profile.aimingSystem ?? 'svb') !== 'ghost' && (
+              {activeAimSys !== 'ghost' && activeEdgeInfo && (
                 <>
                   <span className="text-slate-500">·</span>
                   <span
                     className={`px-2 py-0.5 rounded-full border text-[11px] font-bold ${
-                      aimAnalysis.svb.usesCueBallEdge
+                      activeEdgeInfo.usesCueBallEdge
                         ? 'bg-pink-500/20 border-pink-400/60 text-pink-200'
                         : 'bg-orange-500/20 border-orange-400/60 text-orange-200'
                     }`}
-                    title={aimAnalysis.svb.detail}
+                    title={activeEdgeInfo.detail}
                   >
-                    {aimAnalysis.svb.shortCue}
+                    {activeEdgeInfo.shortCue}
                   </span>
                 </>
               )}
 
-              {(profile.aimingSystem ?? 'svb') === 'ghost' && (
+              {activeAimSys === 'ghost' && (
                 <>
                   <span className="hidden sm:inline text-slate-500">·</span>
                   <span className="hidden sm:inline text-slate-300">
@@ -1312,6 +1319,7 @@ export function App() {
                     {(
                       [
                         { id: 'svb', label: 'SVB' },
+                        { id: 'inside-edge', label: 'Innenkante' },
                         { id: 'ghost', label: 'Ghost' },
                         { id: 'both', label: 'Beide' },
                       ] as { id: AimingSystem; label: string }[]
@@ -1321,13 +1329,17 @@ export function App() {
                         type="button"
                         onClick={() => handleUpdateProfile({ aimingSystem: opt.id })}
                         className={`px-2 py-0.5 rounded-full text-[10px] font-bold transition ${
-                          (profile.aimingSystem ?? 'svb') === opt.id
+                          activeAimSys === opt.id
                             ? opt.id === 'ghost'
                               ? 'bg-sky-400 text-slate-950'
                               : 'bg-orange-400 text-slate-950'
                             : 'text-slate-400 hover:text-white'
                         }`}
-                        title={`Zielsystem: ${opt.label}`}
+                        title={
+                          opt.id === 'inside-edge'
+                            ? 'Video-2-Modus: Immer Innenkante + Abstand zum blauen Kontaktpunkt'
+                            : `Zielsystem: ${opt.label}`
+                        }
                       >
                         {opt.label}
                       </button>
@@ -1370,13 +1382,14 @@ export function App() {
               }`}
             >
               <div className="text-xs sm:text-sm font-bold">{blindEval.diagnosis}</div>
-              {aimAnalysis && (profile.aimingSystem ?? 'svb') !== 'ghost' && (
+              {activeEdgeInfo && activeAimSys !== 'ghost' && (
                 <div
                   className={`text-[11px] font-semibold mt-0.5 ${
-                    aimAnalysis.svb.usesCueBallEdge ? 'text-pink-300' : 'text-orange-300'
+                    activeEdgeInfo.usesCueBallEdge ? 'text-pink-300' : 'text-orange-300'
                   }`}
                 >
-                  SVB-Anker: {aimAnalysis.svb.shortCue}
+                  {activeAimSys === 'inside-edge' ? 'Innenkante' : 'SVB-Anker'}:{' '}
+                  {activeEdgeInfo.shortCue}
                 </div>
               )}
               <div className="text-[11px] opacity-85 mt-0.5">
@@ -1384,10 +1397,10 @@ export function App() {
                   ? 'Dieser Stoß fällt sauber in die Tasche!'
                   : 'Mit diesem Zielpunkt würde der Ball vorbeigehen.'}{' '}
                 <span className="text-sky-300">
-                  {(profile.aimingSystem ?? 'svb') === 'svb'
-                    ? '(Orange/Pink = SVB-Kante, Rot/Grün = Dein Ziel)'
-                    : (profile.aimingSystem ?? 'svb') === 'both'
-                      ? '(Orange/Pink = SVB, Blau = Ghost Ball, Rot/Grün = Dein Ziel)'
+                  {activeAimSys === 'svb' || activeAimSys === 'inside-edge'
+                    ? '(Blauer Punkt = Kontaktpunkt, Orange/Pink = Kante, Rot/Grün = Dein Ziel)'
+                    : activeAimSys === 'both'
+                      ? '(Blau = Ghost + Kontaktpunkt, Orange/Pink = SVB, Rot/Grün = Dein Ziel)'
                       : '(Blau = Ghost Ball, Rot/Grün = Dein Ziel)'}
                 </span>
               </div>
@@ -1501,8 +1514,8 @@ export function App() {
       <div className="pointer-events-none absolute bottom-0 left-0 right-0 z-20 p-2.5 sm:p-4 flex flex-col items-center gap-2">
         {(activeTip || aimAnalysis) && !blindEval && !isSimulating && (
           <div className="hidden md:block px-3 py-1 rounded-full bg-slate-950/70 border border-slate-800/70 text-[11px] text-slate-300 backdrop-blur-sm max-w-[92vw] truncate">
-            {(profile.aimingSystem ?? 'svb') !== 'ghost' && aimAnalysis
-              ? aimAnalysis.svb.detail
+            {activeAimSys !== 'ghost' && activeEdgeInfo
+              ? activeEdgeInfo.detail
               : activeTip}{' '}
             ·{' '}
             <span className="text-slate-500">
@@ -1520,12 +1533,12 @@ export function App() {
                 onClick={() => setShowGhostBall((v) => !v)}
                 className={`p-2 sm:px-3 sm:py-2 rounded-full border backdrop-blur-md text-xs font-semibold flex items-center gap-1.5 shadow-lg transition ${
                   showGhostBall
-                    ? (profile.aimingSystem ?? 'svb') === 'ghost'
+                    ? activeAimSys === 'ghost'
                       ? 'bg-sky-500/20 border-sky-400/60 text-sky-200'
                       : 'bg-orange-500/20 border-orange-400/60 text-orange-200'
                     : 'bg-slate-950/80 border-slate-700/70 text-slate-400'
                 }`}
-                title="Zielhilfen (SVB / Ghost Ball) ein-/ausblenden (Taste G)"
+                title="Zielhilfen (SVB / Innenkante / Ghost Ball) ein-/ausblenden (Taste G)"
               >
                 {showGhostBall ? (
                   <Eye className="w-4 h-4" />
@@ -1533,11 +1546,13 @@ export function App() {
                   <EyeOff className="w-4 h-4" />
                 )}
                 <span className="hidden sm:inline">
-                  {(profile.aimingSystem ?? 'svb') === 'svb'
+                  {activeAimSys === 'svb'
                     ? 'SVB'
-                    : (profile.aimingSystem ?? 'svb') === 'both'
-                      ? 'Hilfen'
-                      : 'Ghost'}
+                    : activeAimSys === 'inside-edge'
+                      ? 'Kante'
+                      : activeAimSys === 'both'
+                        ? 'Hilfen'
+                        : 'Ghost'}
                 </span>
               </button>
             )}

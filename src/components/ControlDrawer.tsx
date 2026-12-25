@@ -534,15 +534,16 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                     Zielsystem (Standard-Ansicht)
                   </div>
                   <div className="text-[10px] text-slate-300 mt-0.5">
-                    SVB / Ferrule-Kante statt Ghost Ball – schaltet ab &gt;38° automatisch auf die Weißen-Kante um.
+                    Blauer Punkt = wahrer Kontaktpunkt · Orange = Ferrule-Kante · Pink (&gt;38°) = Weißen-Kante.
                   </div>
                 </div>
-                <div className="grid grid-cols-3 gap-1.5">
+                <div className="grid grid-cols-2 gap-1.5">
                   {(
                     [
-                      { id: 'svb', label: 'SVB / Shaft', sub: 'Kanten-Zielen' },
+                      { id: 'svb', label: 'SVB (Video 1)', sub: '5-Punkt auf Außenkante' },
+                      { id: 'inside-edge', label: 'Innenkante (Video 2)', sub: 'Immer Innenkante + mm' },
                       { id: 'ghost', label: 'Ghost Ball', sub: 'Klassisch' },
-                      { id: 'both', label: 'Beide', sub: 'Vergleich' },
+                      { id: 'both', label: 'Beide', sub: 'SVB + Ghost Vergleich' },
                     ] as { id: AimingSystem; label: string; sub: string }[]
                   ).map((opt) => (
                     <button
@@ -564,18 +565,18 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                 {/* Calibrated SVB Anchor Cheat-Sheet for active shaft */}
                 <div className="rounded-lg bg-slate-950/80 border border-slate-800 p-2.5 space-y-1 text-[10px]">
                   <div className="font-semibold text-orange-300">
-                    SVB-Anker für dein {SHAFT_SPECS[profile.shaftType].shortLabel} (
+                    Anker für dein {SHAFT_SPECS[profile.shaftType].shortLabel} (
                     {(SHAFT_SPECS[profile.shaftType].tipDiameter * 1000).toFixed(0)} mm):
                   </div>
                   <div className="grid grid-cols-[44px_1fr] gap-y-0.5 text-slate-300">
-                    <span className="font-mono text-orange-200">
-                      ~{profile.shaftType === 'wood' ? '7°' : '6°'}
+                    <span className="font-mono text-sky-300">
+                      ~{profile.shaftType === 'wood' ? '13°' : '12°'}
                     </span>
-                    <span>Innen-Ferrule → Kugel-Mitte</span>
+                    <span>Innen-Ferrule = exakt Kontaktpunkt!</span>
                     <span className="font-mono text-orange-200">
                       ~{profile.shaftType === 'wood' ? '23°' : '23°'}
                     </span>
-                    <span>Außen-Ferrule → Außenkante</span>
+                    <span>Außen-Ferrule → Außenkante (+4,5 mm)</span>
                     <span className="font-mono text-sky-300">30°</span>
                     <span>Queue-Mitte → Außenkante (1/2 Ball)</span>
                     <span className="font-mono text-orange-200">

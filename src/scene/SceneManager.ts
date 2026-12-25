@@ -246,8 +246,8 @@ export class SceneManager {
     this.ghostRingMesh.rotation.x = -Math.PI / 2;
     this.overlayGroup.add(this.ghostRingMesh);
 
-    const contactGeo = new THREE.SphereGeometry(0.0055, 16, 12);
-    const contactMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+    const contactGeo = new THREE.SphereGeometry(0.0058, 16, 12);
+    const contactMat = new THREE.MeshBasicMaterial({ color: '#38bdf8' });
     this.contactDotMesh = new THREE.Mesh(contactGeo, contactMat);
     this.overlayGroup.add(this.contactDotMesh);
 
@@ -545,8 +545,9 @@ export class SceneManager {
         this.ghostRingMesh.position.set(analysis.ghostX, 0.0022, analysis.ghostZ);
       }
 
-      // White contact point dot on the object ball (always helpful in Contact view & Ghost/SVB!)
-      this.contactDotMesh.visible = showGhost || state.cameraMode === 'contact';
+      // Cyan contact point dot on the object ball (visible in Ghost, SVB, Innenkante & Contact view!)
+      this.contactDotMesh.visible =
+        showGhost || showSvb || state.cameraMode === 'contact';
       if (this.contactDotMesh.visible) {
         this.contactDotMesh.position.set(analysis.contactX, BALL_RADIUS, analysis.contactZ);
       }
@@ -604,9 +605,12 @@ export class SceneManager {
         showThrow
       );
 
-      // SVB / Edge-of-Shaft & Edge-of-Cue-Ball active visual overlay!
+      // SVB / Innenkante (Video 2) & Edge-of-Cue-Ball active visual overlay!
       if (showSvb) {
-        const svb = analysis.svb;
+        const svb =
+          state.profile.aimingSystem === 'inside-edge'
+            ? analysis.insideEdge
+            : analysis.svb;
         const svbColor = svb.usesCueBallEdge ? '#f472b6' : '#fb923c'; // Pink = Cue Ball Edge (>38°), Orange = Ferrule Edge
         (this.svbAnchorMesh.material as THREE.MeshBasicMaterial).color.set(svbColor);
         (this.svbActiveRefLine.material as THREE.LineBasicMaterial).color.set(svbColor);
@@ -816,7 +820,7 @@ export class SceneManager {
         : '';
     const sig =
       `${ballSig}#${state.aimAngle.toFixed(5)}#${state.cameraMode}#${this.standingOrbitYaw.toFixed(4)}` +
-      `#${state.profile.heightCm},${state.profile.eyeHeightAboveCueCm},${state.profile.eyeDistanceBehindCueBallCm},${state.profile.eyeLateralOffsetMm},${state.profile.fovDeg},${state.profile.shaftType},${state.profile.showMeaslesDots}` +
+      `#${state.profile.heightCm},${state.profile.eyeHeightAboveCueCm},${state.profile.eyeDistanceBehindCueBallCm},${state.profile.eyeLateralOffsetMm},${state.profile.fovDeg},${state.profile.shaftType},${state.profile.showMeaslesDots},${state.profile.aimingSystem}` +
       `#${state.tipX.toFixed(2)},${state.tipY.toFixed(2)},${state.elevationDeg},${state.cuePullback.toFixed(4)}` +
       `#${state.cueVisible},${state.showGhostBall},${state.showSvbOverlay},${state.showThrowLine},${state.showCueAimLine},${state.showShaftGuides},${state.editMode}` +
       `#${state.positionZone ? `${state.positionZone.x.toFixed(2)},${state.positionZone.z.toFixed(2)}` : ''}` +

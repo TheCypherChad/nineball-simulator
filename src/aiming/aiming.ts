@@ -49,6 +49,7 @@ export interface AimAnalysis {
   tangentAngle: number; // 90-degree stun line for cue ball departure
   fraction: FractionalAimInfo;
   svb: SvbShaftAimInfo;
+  insideEdge: SvbShaftAimInfo;
   isPossible: boolean; // False if cut angle > 85° (back-cut / blocked)
   distanceCueToGhostM: number;
   distanceObjToPocketM: number;
@@ -243,6 +244,108 @@ export function computeSvbShaftAim(
 }
 
 /**
+ * Pure Inside-Edge Mode ("Video 2 / Edge of Shaft Aiming Visuals"):
+ * Always keeps your sighting on the INSIDE edge of the ferrule/shaft up to ~38°
+ * (left edge when cutting LEFT, right edge when cutting RIGHT) — never jumping to the
+ * outside edge of the ferrule — and shows the exact millimeter distance outside the blue
+ * Contact Point so you see why "inside edge -> contact point" only matches at ~13°!
+ * Beyond ~38°, automatically switches to the inside edge of the Cue Ball (pink).
+ */
+export function computeInsideEdgeAim(
+  objBall: BallState,
+  idealAimAngle: number,
+  cutAngleDeg: number,
+  cutDirection: 'straight' | 'left' | 'right',
+  tipDiameterM: number
+): SvbShaftAimInfo {
+  const halfTip = tipDiameterM * 0.5;
+  const R = BALL_RADIUS;
+  const sinCut = Math.sin((Math.min(89, cutAngleDeg) * Math.PI) / 180);
+  const d = 2 * R * sinCut;
+
+  const rx = -Math.sin(idealAimAngle);
+  const rz = Math.cos(idealAimAngle);
+  const backX = -Math.cos(idealAimAngle);
+  const backZ = -Math.sin(idealAimAngle);
+
+  if (cutDirection === 'straight' || cutAngleDeg < 3.0) {
+    return {
+      referenceEdge: 'center',
+      referenceOffsetM: 0,
+      usesCueBallEdge: false,
+      shortCue: 'Queue-Mitte → Kontaktpunkt',
+      detail: 'Gerader Stoß: Queue-Mitte exakt auf den blauen Kontaktpunkt (Kugel-Mitte).',
+      anchorX: objBall.x + backX * R,
+      anchorZ: objBall.z + backZ * R,
+    };
+  }
+
+  // Cut LEFT => cue aims RIGHT (+1) => inside edge is LEFT (-1)
+  // Cut RIGHT => cue aims LEFT (-1) => inside edge is RIGHT (+1)
+  const cueSideSign = cutDirection === 'right' ? -1 : 1;
+  const insideSign = -cueSideSign;
+  const insideWord = insideSign > 0 ? 'Rechte' : 'Linke';
+  const obEdgeWord = cueSideSign < 0 ? 'linke Außenkante' : 'rechte Außenkante';
+
+  const maxShaftD = R + halfTip;
+  let referenceEdge: SvbReferenceEdge;
+  let referenceOffsetM: number;
+  let usesCueBallEdge = false;
+  let shortCue: string;
+  let detail: string;
+
+  if (d <= maxShaftD + 0.002) {
+    // Always use the INSIDE edge of the ferrule/shaft!
+    referenceEdge = insideSign > 0 ? 'shaft-right' : 'shaft-left';
+    referenceOffsetM = insideSign * halfTip;
+
+    // Exact lateral gap between where the INSIDE ferrule edge points (2R*sin - halfTip)
+    // and the true Contact Point (R*sin): gap = R*sin - halfTip
+    const diffFromContactMm = (R * sinCut - halfTip) * 1000;
+
+    if (Math.abs(diffFromContactMm) <= 1.1) {
+      shortCue = `${insideWord} Kante → direkt auf Kontaktpunkt`;
+      detail = `Bei ~13° trifft die ${insideWord.toLowerCase()} Ferrule-Kante exakt den blauen Kontaktpunkt!`;
+    } else if (diffFromContactMm < 0) {
+      const mm = Math.abs(diffFromContactMm).toFixed(1);
+      shortCue = `${insideWord} Kante → ${mm} mm vor Kontaktpunkt`;
+      detail = `Sehr leichter Schnitt: ${insideWord} Ferrule-Kante liegt ${mm} mm weiter zur Mitte als der blaue Kontaktpunkt.`;
+    } else if (d >= R + halfTip * 0.65) {
+      const mm = diffFromContactMm.toFixed(1);
+      shortCue = `${insideWord} Kante → ${obEdgeWord}`;
+      detail = `${insideWord} Ferrule-Kante bündig an der ${obEdgeWord} (+${mm} mm weiter außen als der blaue Kontaktpunkt).`;
+    } else {
+      const mm = diffFromContactMm.toFixed(1);
+      shortCue = `${insideWord} Kante → +${mm} mm außen vom Kontaktpunkt`;
+      detail = `Innenkante (Video 2): ${insideWord} Ferrule-Kante liegt ${mm} mm weiter Richtung ${obEdgeWord} als der blaue Kontaktpunkt.`;
+    }
+  } else {
+    // > ~38°: Switch to INSIDE edge of the Cue Ball (pink)
+    usesCueBallEdge = true;
+    referenceEdge = insideSign > 0 ? 'cueball-right' : 'cueball-left';
+    referenceOffsetM = insideSign * R;
+    const overlapMm = Math.max(0.5, (2 * R - d) * 1000);
+    const overlapPct = Math.max(2, Math.round((overlapMm / (2 * R * 1000)) * 100));
+    shortCue = `${insideWord} Weiße-Kante → ${overlapPct}% Überlappung`;
+    detail = `Zu dünn fürs Oberteil (>38°): Wechsel auf die ${insideWord.toLowerCase()} Kante der Weißen — sie überlappt die ${obEdgeWord} um ${overlapMm.toFixed(1)} mm (${overlapPct}%).`;
+  }
+
+  const lateralOnObj = cueSideSign * d + referenceOffsetM;
+  const clampedLat = Math.max(-R * 0.99, Math.min(R * 0.99, lateralOnObj));
+  const frontDepth = Math.sqrt(Math.max(0, R * R - clampedLat * clampedLat));
+
+  return {
+    referenceEdge,
+    referenceOffsetM,
+    usesCueBallEdge,
+    shortCue,
+    detail,
+    anchorX: objBall.x + rx * clampedLat + backX * frontDepth,
+    anchorZ: objBall.z + rz * clampedLat + backZ * frontDepth,
+  };
+}
+
+/**
  * Selects the most natural target object ball (lowest numbered ball in 9-ball,
  * or explicitly chosen ball) and the most aligned pocket if no pocket is locked.
  */
@@ -400,12 +503,20 @@ export function computeAimAnalysis(
   const throwShiftDeg =
     (normalizeAngle(compensatedAimAngle - geometricAimAngle) * 180) / Math.PI;
 
+  const tipDia = SHAFT_SPECS[shotPreview.shaftType].tipDiameter;
   const svb = computeSvbShaftAim(
     targetBall,
     geometricAimAngle,
     fraction.cutAngleDeg,
     fraction.cutDirection,
-    SHAFT_SPECS[shotPreview.shaftType].tipDiameter
+    tipDia
+  );
+  const insideEdge = computeInsideEdgeAim(
+    targetBall,
+    geometricAimAngle,
+    fraction.cutAngleDeg,
+    fraction.cutDirection,
+    tipDia
   );
 
   return {
@@ -421,6 +532,7 @@ export function computeAimAnalysis(
     tangentAngle: exactTangentAngle,
     fraction,
     svb,
+    insideEdge,
     isPossible,
     distanceCueToGhostM,
     distanceObjToPocketM: distObjToPocketM,

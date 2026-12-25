@@ -5,6 +5,7 @@ import { createBall, simulateShotHeadless } from './engine';
 import {
   computeAimAnalysis,
   computeFractionInfo,
+  computeInsideEdgeAim,
   computeSvbShaftAim,
   evaluateBlindAim,
 } from '../aiming/aiming';
@@ -252,5 +253,34 @@ describe('3D Pool Physics Engine', () => {
     expect(s52.referenceEdge).toBe('cueball-right');
     expect(s52.usesCueBallEdge).toBe(true);
     expect(s52.shortCue).toContain('Weiße-Kante');
+  });
+
+  it('keeps Innenkante (Video 2) strictly on the inside shaft edge up to 38° and reports exact mm offset from Contact Point', () => {
+    const obj = createBall(1, 0.3, 0);
+    const tip13mm = 0.013;
+
+    // 13.2° left cut -> left shaft edge lands directly on the Contact Point (~0 mm diff!)
+    const i13 = computeInsideEdgeAim(obj, 0, 13.2, 'left', tip13mm);
+    expect(i13.referenceEdge).toBe('shaft-left');
+    expect(i13.usesCueBallEdge).toBe(false);
+    expect(i13.shortCue).toContain('Kontaktpunkt');
+
+    // 22.6° left cut (user screenshot!) -> stays on LEFT shaft edge (never jumps to right edge!) and shows +4.5 mm outside Contact Point
+    const i23 = computeInsideEdgeAim(obj, 0, 22.6, 'left', tip13mm);
+    expect(i23.referenceEdge).toBe('shaft-left');
+    expect(i23.usesCueBallEdge).toBe(false);
+    expect(i23.shortCue).toContain('+4.5 mm');
+
+    // 30° left cut -> stays on LEFT shaft edge (+7.8 mm outside Contact Point)
+    const i30 = computeInsideEdgeAim(obj, 0, 30.0, 'left', tip13mm);
+    expect(i30.referenceEdge).toBe('shaft-left');
+    expect(i30.usesCueBallEdge).toBe(false);
+    expect(i30.shortCue).toContain('+7.8 mm');
+
+    // 50° thin left cut -> automatically switches to LEFT edge of Cue Ball
+    const i50 = computeInsideEdgeAim(obj, 0, 50.0, 'left', tip13mm);
+    expect(i50.referenceEdge).toBe('cueball-left');
+    expect(i50.usesCueBallEdge).toBe(true);
+    expect(i50.shortCue).toContain('Weiße-Kante');
   });
 });

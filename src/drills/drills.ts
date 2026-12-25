@@ -198,7 +198,7 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
     targetBallId: 1,
     recommendedSpeed: 1.9,
     balls: [
-      { id: 0, nx: -0.3, nz: -0.39 },
+      { id: 0, nx: -0.24, nz: -0.36 },
       { id: 1, nx: 0.34, nz: -0.26 },
     ],
     positionZone: { nx: 0.42, nz: 0.22, radiusM: 0.16, label: 'Ablage Fußbande' },

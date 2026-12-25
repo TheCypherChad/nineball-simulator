@@ -316,15 +316,15 @@ export function App() {
           tipY: 0,
           elevationDeg: 2,
           shaftType: profile.shaftType,
-          enableThrow: false,
-          enableSquirt: false,
+          enableThrow: profile.enableThrow,
+          enableSquirt: profile.enableSquirt,
         });
-        setAimAngle(analysis ? analysis.geometricAimAngle : directToBall);
+        setAimAngle(analysis ? analysis.compensatedAimAngle : directToBall);
       } else {
         setAimAngle(directToBall);
       }
     },
-    [profile.shaftType]
+    [profile.shaftType, profile.enableThrow, profile.enableSquirt]
   );
 
   // Load a specific step (e.g. Ball 1..6) of a sequential course drill (cue ball always back on exact start spot!)
@@ -545,15 +545,18 @@ export function App() {
       onAimDelta: (delta) => {
         setAimAngle((prev) => normalizeAngle(prev + delta));
         setBlindEval(null);
+        setLastShotEvents(null);
       },
       onSelectPocket: (pid) => {
         setLockedPocketId(pid);
         setBlindEval(null);
+        setLastShotEvents(null);
         showToast(`Zieltasche gewählt: ${pid}`);
       },
       onSelectBall: (bid) => {
         setPreferredBallId(bid);
         setBlindEval(null);
+        setLastShotEvents(null);
         const rs = renderStateRef.current;
         const cue = ballsRef.current.find((b) => b.id === 0 && !b.pocketed);
         const obj = ballsRef.current.find((b) => b.id === bid && !b.pocketed);
@@ -577,11 +580,11 @@ export function App() {
                   tipY: 0,
                   elevationDeg: 2,
                   shaftType: rs.profile.shaftType,
-                  enableThrow: false,
-                  enableSquirt: false,
+                  enableThrow: rs.profile.enableThrow,
+                  enableSquirt: rs.profile.enableSquirt,
                 })
               : null;
-            setAimAngle(an ? an.geometricAimAngle : direct);
+            setAimAngle(an ? an.compensatedAimAngle : direct);
           }
         }
         showToast(`Zielkugel gewählt: Kugel ${bid}`);
@@ -1309,11 +1312,13 @@ export function App() {
         const step = e.shiftKey ? 0.05 : 0.25;
         setAimAngle((a) => normalizeAngle(a - (step * Math.PI) / 180));
         setBlindEval(null);
+        setLastShotEvents(null);
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
         const step = e.shiftKey ? 0.05 : 0.25;
         setAimAngle((a) => normalizeAngle(a + (step * Math.PI) / 180));
         setBlindEval(null);
+        setLastShotEvents(null);
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
         setShotSpeed((s) => Math.min(5.5, Math.round((s + 0.2) * 10) / 10));
@@ -1561,9 +1566,9 @@ export function App() {
                   </div>
                   <button
                     type="button"
-                    onClick={() => handleSnapToGhost(false)}
+                    onClick={() => handleSnapToGhost(true)}
                     className="px-2 py-0.5 rounded-full bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/40 text-sky-200 text-[10px] font-semibold"
-                    title="Exakt auf Ideallinie zentrieren"
+                    title="Exakt auf die echte Trefferlinie (inkl. Throw & Squirt) zentrieren"
                   >
                     Ausrichten
                   </button>
@@ -1875,6 +1880,7 @@ export function App() {
             onAimDelta={(delta) => {
               setAimAngle((prev) => normalizeAngle(prev + delta));
               setBlindEval(null);
+              setLastShotEvents(null);
             }}
           />
 

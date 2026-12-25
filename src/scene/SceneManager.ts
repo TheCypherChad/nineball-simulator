@@ -95,6 +95,9 @@ export class SceneManager {
   private currentCamLook = new THREE.Vector3(0.3, BALL_RADIUS, 0);
   private cameraInitialized = false;
   private standingOrbitYaw = 0; // relative offset around cue ball in standing mode
+  private shotOriginCuePos: { x: number; z: number } | null = null;
+  private postShotPocketPos: { x: number; z: number } | null = null;
+  private postShotTargetBallId: number | null = null;
 
   // Pointer & Dragging state
   private callbacks: SceneCallbacks;
@@ -853,25 +856,77 @@ export class SceneManager {
     const targetLook = new THREE.Vector3();
     let targetFov = state.profile.fovDeg;
 
+    const isPostShotFollow =
+      (state.isSimulating && !state.cueVisible) || state.lastShotEvents !== null;
+
+    if (isPostShotFollow) {
+      if (!this.shotOriginCuePos) {
+        this.shotOriginCuePos = { x: cue.x, z: cue.z };
+        this.postShotTargetBallId = state.aimAnalysis?.targetBall.id ?? null;
+        this.postShotPocketPos = state.aimAnalysis
+          ? {
+              x: state.aimAnalysis.targetPocket.aimX,
+              z: state.aimAnalysis.targetPocket.aimZ,
+            }
+          : null;
+      }
+    } else {
+      this.shotOriginCuePos = null;
+      this.postShotPocketPos = null;
+      this.postShotTargetBallId = null;
+    }
+
     if (state.cameraMode === 'queue') {
-      const eyeDist = state.profile.eyeDistanceBehindCueBallCm / 100;
-      const eyeH = BALL_RADIUS + state.profile.eyeHeightAboveCueCm / 100;
-      const latOffset = state.profile.eyeLateralOffsetMm / 1000;
+      if (isPostShotFollow && this.shotOriginCuePos) {
+        // Elevated follow-through overview (like standing up after the stroke)
+        // so you clearly see from above where the object ball travels into/past the pocket!
+        const origin = this.shotOriginCuePos;
+        const elevH = Math.max(0.88, standingEyeHeightAboveSlate(state.profile.heightCm));
+        const backDist = 0.94;
+        targetPos.set(
+          origin.x - dx * backDist,
+          elevH,
+          origin.z - dz * backDist
+        );
 
-      targetPos.set(
-        cue.x - dx * eyeDist + rx * latOffset,
-        eyeH,
-        cue.z - dz * eyeDist + rz * latOffset
-      );
+        const trackedBall =
+          this.postShotTargetBallId !== null
+            ? state.balls.find((b) => b.id === this.postShotTargetBallId)
+            : null;
+        const pocket = this.postShotPocketPos;
 
-      const lookAhead = state.aimAnalysis
-        ? Math.max(0.55, state.aimAnalysis.distanceCueToGhostM)
-        : 1.1;
-      targetLook.set(
-        cue.x + dx * lookAhead,
-        BALL_RADIUS * 0.92,
-        cue.z + dz * lookAhead
-      );
+        let lookX = origin.x + dx * 0.85;
+        let lookZ = origin.z + dz * 0.85;
+        if (trackedBall && !trackedBall.pocketed && pocket) {
+          lookX = trackedBall.x * 0.6 + pocket.x * 0.4;
+          lookZ = trackedBall.z * 0.6 + pocket.z * 0.4;
+        } else if (pocket) {
+          lookX = pocket.x * 0.72 + origin.x * 0.28;
+          lookZ = pocket.z * 0.72 + origin.z * 0.28;
+        }
+
+        targetLook.set(lookX, BALL_RADIUS, lookZ);
+        targetFov = Math.max(45, state.profile.fovDeg + 5);
+      } else {
+        const eyeDist = state.profile.eyeDistanceBehindCueBallCm / 100;
+        const eyeH = BALL_RADIUS + state.profile.eyeHeightAboveCueCm / 100;
+        const latOffset = state.profile.eyeLateralOffsetMm / 1000;
+
+        targetPos.set(
+          cue.x - dx * eyeDist + rx * latOffset,
+          eyeH,
+          cue.z - dz * eyeDist + rz * latOffset
+        );
+
+        const lookAhead = state.aimAnalysis
+          ? Math.max(0.55, state.aimAnalysis.distanceCueToGhostM)
+          : 1.1;
+        targetLook.set(
+          cue.x + dx * lookAhead,
+          BALL_RADIUS * 0.92,
+          cue.z + dz * lookAhead
+        );
+      }
     } else if (state.cameraMode === 'standing') {
       const standH = standingEyeHeightAboveSlate(state.profile.heightCm);
       const standAngle = state.aimAngle + this.standingOrbitYaw;

@@ -1,0 +1,172 @@
+export type TableSize = '7ft' | '9ft';
+export type PocketDifficulty = 'standard' | 'tight';
+export type ShaftType = 'wood' | 'low-deflection';
+export type CameraMode = 'queue' | 'standing' | 'topdown' | 'pocket';
+export type TrainingMode = 'learn' | 'blind' | 'free';
+export type StancePreset = 'low' | 'medium' | 'upright' | 'custom';
+
+// Exact WPA / Aramith Pool Specifications (SI meters & kilograms)
+export const BALL_DIAMETER = 0.05715; // 2.25 inches = 57.15 mm
+export const BALL_RADIUS = BALL_DIAMETER / 2; // 0.028575 m
+export const BALL_MASS = 0.17; // 6 oz = 170 g
+export const TABLE_HEIGHT = 0.79; // 31.1 inches standard slate height
+
+// Realistic pool physics constants (Simonis 860 worsted cloth + Aramith balls)
+export const GRAVITY = 9.81;
+export const MU_SLIDE = 0.2; // Sliding friction on cloth
+export const MU_ROLL = 0.012; // Rolling resistance on cloth
+export const MU_SPIN = 0.022; // Vertical sidespin decay factor
+export const RESTITUTION_BALL = 0.93; // Ball-to-ball restitution
+export const RESTITUTION_CUSHION = 0.8; // Cushion rail restitution
+export const MU_CUSHION = 0.16; // Cushion tangential friction (english response)
+export const MAX_TIP_OFFSET_RATIO = 0.5; // Miscue limit at 0.5 * R
+
+export const PHYSICS_SUBSTEP = 1 / 480; // 480 Hz deterministic simulation
+
+export interface TableSpec {
+  id: TableSize;
+  label: string;
+  shortLabel: string;
+  length: number; // Playing surface length along X (m)
+  width: number; // Playing surface width along Z (m)
+}
+
+export const TABLE_SPECS: Record<TableSize, TableSpec> = {
+  '7ft': {
+    id: '7ft',
+    label: '7-ft Barbox (198 × 99 cm)',
+    shortLabel: '7-ft',
+    length: 1.9812, // 78 inches
+    width: 0.9906, // 39 inches
+  },
+  '9ft': {
+    id: '9ft',
+    label: '9-ft Turniertisch (254 × 127 cm)',
+    shortLabel: '9-ft',
+    length: 2.54, // 100 inches
+    width: 1.27, // 50 inches
+  },
+};
+
+export interface PocketSpec {
+  id: PocketDifficulty;
+  label: string;
+  cornerMouth: number; // m
+  sideMouth: number; // m
+}
+
+export const POCKET_SPECS: Record<PocketDifficulty, PocketSpec> = {
+  standard: {
+    id: 'standard',
+    label: 'Lokal / Standard (4,75″)',
+    cornerMouth: 0.12065, // 4.75 in
+    sideMouth: 0.13335, // 5.25 in
+  },
+  tight: {
+    id: 'tight',
+    label: 'Turnier / Tight (4,25″)',
+    cornerMouth: 0.10795, // 4.25 in
+    sideMouth: 0.12065, // 4.75 in
+  },
+};
+
+export interface ShaftSpec {
+  id: ShaftType;
+  label: string;
+  shortLabel: string;
+  tipDiameter: number; // m
+  buttDiameter: number; // m
+  squirtFactor: number; // radians at max horizontal tip offset (tipX = ±1)
+  colorHex: string;
+}
+
+export const SHAFT_SPECS: Record<ShaftType, ShaftSpec> = {
+  wood: {
+    id: 'wood',
+    label: 'Standard-Holzoberteil (12,75 mm)',
+    shortLabel: 'Standard-Holz',
+    tipDiameter: 0.01275,
+    buttDiameter: 0.0215,
+    squirtFactor: 0.042, // ~2.4° max deflection (typical solid maple shaft)
+    colorHex: '#e6c28b',
+  },
+  'low-deflection': {
+    id: 'low-deflection',
+    label: 'Low-Deflection / Carbon (12,0 mm)',
+    shortLabel: 'Low-Deflection',
+    tipDiameter: 0.012,
+    buttDiameter: 0.0213,
+    squirtFactor: 0.015, // ~0.86° max deflection
+    colorHex: '#22262e',
+  },
+};
+
+export interface PlayerProfile {
+  heightCm: number; // Default 185 cm
+  stancePreset: StancePreset;
+  eyeHeightAboveCueCm: number; // Vertical height of eye above cue line (cm)
+  eyeDistanceBehindCueBallCm: number; // Horizontal distance behind cue ball (cm)
+  eyeLateralOffsetMm: number; // Dominant eye offset (-20..+20 mm)
+  fovDeg: number; // Vertical camera FOV (32..55 deg)
+  shaftType: ShaftType;
+  enableThrow: boolean;
+  enableSquirt: boolean;
+  showMeaslesDots: boolean;
+}
+
+export const DEFAULT_PLAYER_PROFILE: PlayerProfile = {
+  heightCm: 185,
+  stancePreset: 'medium',
+  eyeHeightAboveCueCm: 16,
+  eyeDistanceBehindCueBallCm: 64,
+  eyeLateralOffsetMm: 0,
+  fovDeg: 40,
+  shaftType: 'wood',
+  enableThrow: true,
+  enableSquirt: true,
+  showMeaslesDots: true,
+};
+
+export const STANCE_PRESETS: Record<
+  Exclude<StancePreset, 'custom'>,
+  { label: string; eyeHeightCm: number; eyeDistCm: number; desc: string }
+> = {
+  low: {
+    label: 'Tief (Kinn am Queue)',
+    eyeHeightCm: 10,
+    eyeDistCm: 58,
+    desc: 'Snooker-/Modern-Pool-Haltung, sehr flacher Einblick',
+  },
+  medium: {
+    label: 'Mittel (Standard)',
+    eyeHeightCm: 16,
+    eyeDistCm: 64,
+    desc: 'Ausgewogene Pool-Haltung für 185 cm Körpergröße',
+  },
+  upright: {
+    label: 'Aufrecht',
+    eyeHeightCm: 26,
+    eyeDistCm: 72,
+    desc: 'Mehr Übersicht über den Tisch, steilerer Winkel',
+  },
+};
+
+// Official 9-Ball colors (1-8 solid, 9 yellow stripe)
+export const BALL_COLORS: Record<number, { color: string; stripe: boolean; name: string }> = {
+  0: { color: '#f8f5ec', stripe: false, name: 'Weiße' },
+  1: { color: '#facc15', stripe: false, name: '1 (Gelb)' },
+  2: { color: '#2563eb', stripe: false, name: '2 (Blau)' },
+  3: { color: '#dc2626', stripe: false, name: '3 (Rot)' },
+  4: { color: '#7c3aed', stripe: false, name: '4 (Lila)' },
+  5: { color: '#ea580c', stripe: false, name: '5 (Orange)' },
+  6: { color: '#15803d', stripe: false, name: '6 (Grün)' },
+  7: { color: '#7f1d1d', stripe: false, name: '7 (Braun)' },
+  8: { color: '#111827', stripe: false, name: '8 (Schwarz)' },
+  9: { color: '#eab308', stripe: true, name: '9 (Gelb-Streifen)' },
+};
+
+export function standingEyeHeightAboveSlate(heightCm: number): number {
+  // Human eye height is ~11 cm below crown of head; subtract slate height (0.79 m)
+  const eyeFromFloorM = Math.max(1.3, heightCm / 100 - 0.11);
+  return Math.max(0.45, eyeFromFloorM - TABLE_HEIGHT);
+}

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect width="128" height="128" rx="28" fill="#0d1b2a"/>
+  <circle cx="64" cy="64" r="46" fill="#f8fafc"/>
+  <path d="M22 44h84v40H22z" fill="#eab308" clip-path="url(#ballClip)"/>
+  <defs>
+    <clipPath id="ballClip">
+      <circle cx="64" cy="64" r="46"/>
+    </clipPath>
+  </defs>
+  <circle cx="64" cy="64" r="19" fill="#ffffff"/>
+  <text x="64" y="72" text-anchor="middle" font-family="system-ui, sans-serif" font-size="26" font-weight="800" fill="#0f172a">9</text>
+</svg>

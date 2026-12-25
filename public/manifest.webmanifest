@@ -1,0 +1,18 @@
+{
+  "name": "9-Ball Ziel- & Physik-Simulator",
+  "short_name": "9-Ball Sim",
+  "description": "Realistischer 3D 9-Ball-Billard-Simulator mit Körpergrößen-Kamera, Ghost Ball, Blind-Zielen und echter 3D-Billardphysik.",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b1018",
+  "theme_color": "#0b1018",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,1350 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  Crosshair,
+  Eye,
+  EyeOff,
+  Menu,
+  Move,
+  Play,
+  RotateCcw,
+  Sparkles,
+} from 'lucide-react';
+import {
+  BALL_RADIUS,
+  CameraMode,
+  PlayerProfile,
+  SHAFT_SPECS,
+  TableSize,
+  TrainingMode,
+} from './physics/constants';
+import { buildTableGeometry, PocketId } from './physics/geometry';
+import {
+  areBallsMoving,
+  BallState,
+  cloneBalls,
+  createBall,
+  createEmptyShotEvents,
+  ShotEvents,
+  stepPhysics,
+  strikeCueBall,
+} from './physics/engine';
+import {
+  BlindEvaluation,
+  computeAimAnalysis,
+  evaluateBlindAim,
+  normalizeAngle,
+  selectTargetBallAndPocket,
+} from './aiming/aiming';
+import {
+  BUILTIN_DRILLS,
+  createFullNineBallRack,
+  DrillDefinition,
+  instantiateDrillBalls,
+} from './drills/drills';
+import {
+  decodeShotFromHash,
+  encodeShotShareUrl,
+  getAngleBucket,
+  loadCustomDrills,
+  loadProfile,
+  loadStats,
+  loadTablePrefs,
+  saveCustomDrills,
+  saveProfile,
+  saveStats,
+  saveTablePrefs,
+  TrainingStats,
+} from './store/storage';
+import { SceneManager } from './scene/SceneManager';
+import { FineAimWheel } from './components/FineAimWheel';
+import { CueBallPad } from './components/CueBallPad';
+import { ControlDrawer } from './components/ControlDrawer';
+
+export function App() {
+  // Persisted Preferences (defaults: 7ft, 185 cm, Standard Wood Shaft)
+  const [profile, setProfile] = useState<PlayerProfile>(() => loadProfile());
+  const [tablePrefs, setTablePrefs] = useState(() => loadTablePrefs());
+  const [customDrills, setCustomDrills] = useState<DrillDefinition[]>(() =>
+    loadCustomDrills()
+  );
+  const [stats, setStats] = useState<TrainingStats>(() => loadStats());
+
+  const tableGeometry = useMemo(
+    () => buildTableGeometry(tablePrefs.tableSize, tablePrefs.pocketDifficulty),
+    [tablePrefs.tableSize, tablePrefs.pocketDifficulty]
+  );
+
+  // Active Drill & Ball State
+  const [activeDrillId, setActiveDrillId] = useState<string | null>(
+    BUILTIN_DRILLS[0].id
+  );
+  const [activeTip, setActiveTip] = useState<string>(BUILTIN_DRILLS[0].tip);
+  const [balls, setBalls] = useState<BallState[]>(() =>
+    instantiateDrillBalls(BUILTIN_DRILLS[0], tableGeometry)
+  );
+  const [resetSnapshot, setResetSnapshot] = useState<BallState[]>(() =>
+    instantiateDrillBalls(BUILTIN_DRILLS[0], tableGeometry)
+  );
+
+  // Aiming, Camera & Mode State
+  const [trainingMode, setTrainingMode] = useState<TrainingMode>('learn');
+  const [cameraMode, setCameraMode] = useState<CameraMode>('queue');
+  const [showGhostBall, setShowGhostBall] = useState(true);
+  const [aimAngle, setAimAngle] = useState(0);
+  const [lockedPocketId, setLockedPocketId] = useState<PocketId | null>(
+    BUILTIN_DRILLS[0].targetPocketId
+  );
+  const [preferredBallId, setPreferredBallId] = useState<number | null>(
+    BUILTIN_DRILLS[0].targetBallId
+  );
+
+  // Shot Power & Cue Tip Control
+  const [shotSpeed, setShotSpeed] = useState(2.0); // m/s (0.5 .. 5.5)
+  const [tipX, setTipX] = useState(0);
+  const [tipY, setTipY] = useState(0);
+  const [elevationDeg, setElevationDeg] = useState(2);
+
+  // Interactive UI Panels & Feedback
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [cuePadOpen, setCuePadOpen] = useState(false);
+  const [editMode, setEditMode] = useState(false);
+  const [isSimulating, setIsSimulating] = useState(false);
+  const [blindEval, setBlindEval] = useState<BlindEvaluation | null>(null);
+  const [lastShotEvents, setLastShotEvents] = useState<ShotEvents | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  // Refs for real-time 60fps Three.js & physics loop
+  const canvasHostRef = useRef<HTMLDivElement | null>(null);
+  const sceneRef = useRef<SceneManager | null>(null);
+  const ballsRef = useRef<BallState[]>(balls);
+  const simRunningRef = useRef(false);
+  const shotEventsRef = useRef<ShotEvents | null>(null);
+  const strokeAnimRef = useRef<{
+    phase: 'idle' | 'pullback' | 'forward';
+    progress: number;
+    pendingSpeed: number;
+  }>({ phase: 'idle', progress: 0, pendingSpeed: 2.0 });
+  const preShotContextRef = useRef<{
+    cutAngleDeg: number;
+    targetBallId: number | null;
+    wasBlind: boolean;
+    blindEval: BlindEvaluation | null;
+  } | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => {
+      setToastMsg((cur) => (cur === msg ? null : cur));
+    }, 2800);
+  }, []);
+
+  // Compute live Target & Ghost-Ball / Fractional / Throw Analysis
+  const { targetBall, targetPocket } = useMemo(
+    () =>
+      selectTargetBallAndPocket(
+        balls,
+        tableGeometry,
+        aimAngle,
+        preferredBallId,
+        lockedPocketId
+      ),
+    [balls, tableGeometry, aimAngle, preferredBallId, lockedPocketId]
+  );
+
+  const shotPreviewOptions = useMemo(
+    () => ({
+      speed: shotSpeed,
+      tipX,
+      tipY,
+      elevationDeg,
+      shaftType: profile.shaftType,
+      enableThrow: profile.enableThrow,
+      enableSquirt: profile.enableSquirt,
+    }),
+    [
+      shotSpeed,
+      tipX,
+      tipY,
+      elevationDeg,
+      profile.shaftType,
+      profile.enableThrow,
+      profile.enableSquirt,
+    ]
+  );
+
+  const aimAnalysis = useMemo(() => {
+    if (!targetBall || !targetPocket) return null;
+    return computeAimAnalysis(
+      balls,
+      tableGeometry,
+      targetBall,
+      targetPocket,
+      shotPreviewOptions
+    );
+  }, [balls, tableGeometry, targetBall, targetPocket, shotPreviewOptions]);
+
+  // Helper to point cue reasonably toward target ball (slightly offset in Blind mode so user must aim!)
+  const orientAimTowardTarget = useCallback(
+    (
+      nextBalls: BallState[],
+      tGeom: typeof tableGeometry,
+      tBallId: number | null,
+      tPocketId: PocketId | null,
+      mode: TrainingMode
+    ) => {
+      const cue = nextBalls.find((b) => b.id === 0 && !b.pocketed);
+      const { targetBall: tb, targetPocket: tp } = selectTargetBallAndPocket(
+        nextBalls,
+        tGeom,
+        0,
+        tBallId,
+        tPocketId
+      );
+      if (!cue || !tb) return;
+
+      const directToBall = Math.atan2(tb.z - cue.z, tb.x - cue.x);
+      if (mode === 'blind') {
+        // Start slightly off the true Ghost Ball so the player actively aims by eye
+        const randomOffsetDeg = (Math.random() > 0.5 ? 1 : -1) * (3.2 + Math.random() * 3.8);
+        setAimAngle(normalizeAngle(directToBall + (randomOffsetDeg * Math.PI) / 180));
+      } else if (tp) {
+        const analysis = computeAimAnalysis(nextBalls, tGeom, tb, tp, {
+          speed: 2.0,
+          tipX: 0,
+          tipY: 0,
+          elevationDeg: 2,
+          shaftType: profile.shaftType,
+          enableThrow: false,
+          enableSquirt: false,
+        });
+        setAimAngle(analysis ? analysis.geometricAimAngle : directToBall);
+      } else {
+        setAimAngle(directToBall);
+      }
+    },
+    [profile.shaftType]
+  );
+
+  // Initialize from URL hash share link (MacBook <-> Smartphone!) or initial drill
+  useEffect(() => {
+    const shared = decodeShotFromHash();
+    if (shared) {
+      const nextGeom = buildTableGeometry(shared.tableSize, shared.pocketDifficulty);
+      setTablePrefs({
+        tableSize: shared.tableSize,
+        pocketDifficulty: shared.pocketDifficulty,
+      });
+      const fakeDrill: DrillDefinition = {
+        id: 'shared-shot',
+        name: 'Geteilter Stoß',
+        category: '9-Ball',
+        difficulty: 'Mittel',
+        description: 'Über Link geteilte Tischlage',
+        tip: 'Geteilter Problemstoß geladen – drücke R zum Wiederholen.',
+        targetPocketId: shared.targetPocketId,
+        targetBallId:
+          shared.balls.find((b) => b.id > 0)?.id ?? 1,
+        recommendedSpeed: 2.0,
+        balls: shared.balls,
+      };
+      const spawned = instantiateDrillBalls(fakeDrill, nextGeom);
+      ballsRef.current = spawned;
+      setBalls(spawned);
+      setResetSnapshot(cloneBalls(spawned));
+      setActiveDrillId('shared-shot');
+      setLockedPocketId(shared.targetPocketId);
+      setPreferredBallId(fakeDrill.targetBallId);
+      setActiveTip(fakeDrill.tip);
+      orientAimTowardTarget(
+        spawned,
+        nextGeom,
+        fakeDrill.targetBallId,
+        shared.targetPocketId,
+        trainingMode
+      );
+      showToast('Geteilter Stoß aus Link geladen!');
+    } else {
+      orientAimTowardTarget(
+        ballsRef.current,
+        tableGeometry,
+        BUILTIN_DRILLS[0].targetBallId,
+        BUILTIN_DRILLS[0].targetPocketId,
+        'learn'
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Sync SceneManager table when 7ft/9ft or pocket tightness changes
+  useEffect(() => {
+    sceneRef.current?.rebuildTable(tableGeometry);
+    // Keep existing balls safely inside new table bounds (e.g. 9ft -> 7ft switch)
+    const margin = BALL_RADIUS * 1.3;
+    const maxX = tableGeometry.halfL - margin;
+    const maxZ = tableGeometry.halfW - margin;
+    const clamped = ballsRef.current.map((b) =>
+      b.pocketed
+        ? b
+        : {
+            ...b,
+            x: Math.max(-maxX, Math.min(maxX, b.x)),
+            z: Math.max(-maxZ, Math.min(maxZ, b.z)),
+          }
+    );
+    ballsRef.current = clamped;
+    setBalls(cloneBalls(clamped));
+    setResetSnapshot(cloneBalls(clamped));
+  }, [tableGeometry]);
+
+  // Keep latest React state readable by the 60fps animation loop without recreating SceneManager
+  const renderStateRef = useRef({
+    aimAngle,
+    cameraMode,
+    profile,
+    tipX,
+    tipY,
+    elevationDeg,
+    showGhostBall,
+    trainingMode,
+    aimAnalysis,
+    blindEval,
+    lastShotEvents,
+    isSimulating,
+    editMode,
+  });
+
+  renderStateRef.current = {
+    aimAngle,
+    cameraMode,
+    profile,
+    tipX,
+    tipY,
+    elevationDeg,
+    showGhostBall,
+    trainingMode,
+    aimAnalysis,
+    blindEval,
+    lastShotEvents,
+    isSimulating,
+    editMode,
+  };
+
+  // Safe ball movement inside Ball-Editor mode
+  const handleMoveBall = useCallback(
+    (ballId: number, rawX: number, rawZ: number) => {
+      if (simRunningRef.current) return;
+      const margin = BALL_RADIUS * 1.25;
+      const x = Math.max(
+        -tableGeometry.halfL + margin,
+        Math.min(tableGeometry.halfL - margin, rawX)
+      );
+      const z = Math.max(
+        -tableGeometry.halfW + margin,
+        Math.min(tableGeometry.halfW - margin, rawZ)
+      );
+
+      // Prevent overlapping other balls
+      const next = ballsRef.current.map((b) => ({ ...b }));
+      const moving = next.find((b) => b.id === ballId);
+      if (!moving) return;
+
+      let cx = x;
+      let cz = z;
+      for (const other of next) {
+        if (other.id === ballId || other.pocketed) continue;
+        const dx = cx - other.x;
+        const dz = cz - other.z;
+        const dist = Math.hypot(dx, dz);
+        const minD = 2 * BALL_RADIUS + 0.002;
+        if (dist < minD && dist > 1e-5) {
+          cx = other.x + (dx / dist) * minD;
+          cz = other.z + (dz / dist) * minD;
+        }
+      }
+
+      moving.x = cx;
+      moving.z = cz;
+      moving.pocketed = false;
+      moving.pocketId = null;
+      moving.dropProgress = 0;
+
+      ballsRef.current = next;
+      setBalls(cloneBalls(next));
+      setResetSnapshot(cloneBalls(next));
+      setBlindEval(null);
+      setLastShotEvents(null);
+    },
+    [tableGeometry]
+  );
+
+  // Mount Three.js SceneManager & 60fps Simulation Loop
+  useEffect(() => {
+    const host = canvasHostRef.current;
+    if (!host) return;
+
+    const mgr = new SceneManager(host, tableGeometry, {
+      onAimDelta: (delta) => {
+        setAimAngle((prev) => normalizeAngle(prev + delta));
+        setBlindEval(null);
+      },
+      onSelectPocket: (pid) => {
+        setLockedPocketId(pid);
+        setBlindEval(null);
+        showToast(`Zieltasche gewählt: ${pid}`);
+      },
+      onSelectBall: (bid) => {
+        setPreferredBallId(bid);
+        setBlindEval(null);
+        showToast(`Zielkugel gewählt: Kugel ${bid}`);
+      },
+      onMoveBall: handleMoveBall,
+    });
+    sceneRef.current = mgr;
+
+    let lastTime = performance.now();
+    let frameId = 0;
+
+    const loop = (now: number) => {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      const rs = renderStateRef.current;
+
+      // 1. Animate Cue Stick Stroke (pullback -> forward strike)
+      let cuePullback = 0;
+      const anim = strokeAnimRef.current;
+      if (anim.phase === 'pullback') {
+        anim.progress += dt * 4.2;
+        cuePullback = Math.min(1, anim.progress) * 0.24;
+        if (anim.progress >= 1) {
+          anim.phase = 'forward';
+          anim.progress = 0;
+        }
+      } else if (anim.phase === 'forward') {
+        anim.progress += dt * 11.5;
+        cuePullback = (1 - Math.min(1, anim.progress)) * 0.24 - Math.min(1, anim.progress) * 0.04;
+        if (anim.progress >= 1) {
+          anim.phase = 'idle';
+          anim.progress = 0;
+          cuePullback = 0;
+
+          // Execute physical cue strike!
+          const cue = ballsRef.current.find((b) => b.id === 0 && !b.pocketed);
+          if (cue) {
+            const ev = createEmptyShotEvents();
+            ev.cuePath.push({ x: cue.x, z: cue.z });
+            const tId = preShotContextRef.current?.targetBallId ?? null;
+            const tgt = tId ? ballsRef.current.find((b) => b.id === tId) : null;
+            if (tgt) ev.targetPath.push({ x: tgt.x, z: tgt.z });
+            shotEventsRef.current = ev;
+
+            strikeCueBall(cue, {
+              aimAngle: rs.aimAngle,
+              speed: anim.pendingSpeed,
+              tipX: rs.tipX,
+              tipY: rs.tipY,
+              elevationDeg: rs.elevationDeg,
+              shaftType: rs.profile.shaftType,
+              enableThrow: rs.profile.enableThrow,
+              enableSquirt: rs.profile.enableSquirt,
+            });
+            simRunningRef.current = true;
+          }
+        }
+      }
+
+      // 2. Advance 480Hz Physics while balls are in motion
+      if (simRunningRef.current) {
+        stepPhysics(
+          ballsRef.current,
+          tableGeometry,
+          dt,
+          rs.profile.enableThrow,
+          shotEventsRef.current ?? undefined,
+          preShotContextRef.current?.targetBallId ?? null
+        );
+
+        if (!areBallsMoving(ballsRef.current)) {
+          simRunningRef.current = false;
+          const finishedBalls = cloneBalls(ballsRef.current);
+          const finishedEvents = shotEventsRef.current;
+
+          setIsSimulating(false);
+          setBalls(finishedBalls);
+          setLastShotEvents(finishedEvents);
+
+          // Record training statistics & shot feedback
+          const ctx = preShotContextRef.current;
+          if (ctx && finishedEvents) {
+            const pottedTarget =
+              ctx.targetBallId !== null &&
+              finishedEvents.pocketedIds.includes(ctx.targetBallId) &&
+              !finishedEvents.cueScratched;
+
+            setStats((prev) => {
+              const next = structuredClone(prev);
+              next.totalShots += 1;
+              if (pottedTarget) {
+                next.pottedShots += 1;
+                next.currentStreak += 1;
+                next.bestStreak = Math.max(next.bestStreak, next.currentStreak);
+              } else {
+                next.currentStreak = 0;
+              }
+
+              const bucket = getAngleBucket(ctx.cutAngleDeg);
+              next.byAngle[bucket].attempts += 1;
+              if (pottedTarget) next.byAngle[bucket].potted += 1;
+
+              if (ctx.wasBlind && ctx.blindEval) {
+                next.blindAttempts += 1;
+                next.totalBlindErrorDeg += ctx.blindEval.absAngleErrorDeg;
+                next.byAngle[bucket].totalErrorDeg += ctx.blindEval.absAngleErrorDeg;
+                if (ctx.blindEval.grade === 'perfect') next.blindPerfect += 1;
+                else if (ctx.blindEval.grade === 'good') next.blindGood += 1;
+              }
+              saveStats(next);
+              return next;
+            });
+
+            if (finishedEvents.cueScratched) {
+              showToast('Foul! Die Weiße ist gefallen – drücke R zum Wiederholen.');
+            } else if (pottedTarget) {
+              showToast(
+                finishedEvents.jawHits > 0
+                  ? 'Versenkt (über die Taschenecke)!'
+                  : 'Sauber versenkt!'
+              );
+            } else if (finishedEvents.jawHits > 0) {
+              showToast('An der Taschenecke geklappert – fast drin!');
+            } else if (finishedEvents.firstHitBallId === null) {
+              showToast('Objektball komplett verfehlt.');
+            }
+          }
+        }
+      }
+
+      // 3. Render 3D Scene
+      const inBlindUnrevealed = rs.trainingMode === 'blind' && !rs.blindEval;
+      mgr.syncState(
+        {
+          balls: ballsRef.current,
+          aimAngle: rs.aimAngle,
+          cameraMode: rs.cameraMode,
+          profile: rs.profile,
+          tipX: rs.tipX,
+          tipY: rs.tipY,
+          elevationDeg: rs.elevationDeg,
+          cuePullback,
+          cueVisible: !simRunningRef.current && !rs.editMode,
+          showGhostBall:
+            rs.trainingMode === 'learn'
+              ? rs.showGhostBall
+              : rs.trainingMode === 'blind'
+                ? Boolean(rs.blindEval)
+                : false,
+          showThrowLine: rs.trainingMode !== 'free',
+          showCueAimLine: !inBlindUnrevealed && rs.trainingMode !== 'free',
+          aimAnalysis: rs.aimAnalysis,
+          blindEvaluation: rs.blindEval,
+          lastShotEvents: rs.lastShotEvents,
+          isSimulating: simRunningRef.current || anim.phase !== 'idle',
+          editMode: rs.editMode,
+        },
+        dt
+      );
+
+      frameId = requestAnimationFrame(loop);
+    };
+
+    frameId = requestAnimationFrame(loop);
+    return () => {
+      cancelAnimationFrame(frameId);
+      mgr.dispose();
+      sceneRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [handleMoveBall]);
+
+  // Execute Shot
+  const handleShoot = useCallback(() => {
+    if (isSimulating || editMode || strokeAnimRef.current.phase !== 'idle') return;
+    const cue = ballsRef.current.find((b) => b.id === 0 && !b.pocketed);
+    if (!cue) {
+      showToast('Die Weiße ist nicht auf dem Tisch – bitte Reset (R) drücken.');
+      return;
+    }
+
+    // Evaluate blind aim right before striking if in Blind mode!
+    let computedBlind: BlindEvaluation | null = blindEval;
+    if (trainingMode === 'blind' && aimAnalysis) {
+      computedBlind = evaluateBlindAim(
+        ballsRef.current,
+        tableGeometry,
+        aimAnalysis,
+        aimAngle,
+        shotPreviewOptions
+      );
+      setBlindEval(computedBlind);
+    }
+
+    preShotContextRef.current = {
+      cutAngleDeg: aimAnalysis?.fraction.cutAngleDeg ?? 0,
+      targetBallId: aimAnalysis?.targetBall.id ?? null,
+      wasBlind: trainingMode === 'blind',
+      blindEval: computedBlind,
+    };
+
+    setCuePadOpen(false);
+    setLastShotEvents(null);
+    setIsSimulating(true);
+    strokeAnimRef.current = {
+      phase: 'pullback',
+      progress: 0,
+      pendingSpeed: shotSpeed,
+    };
+  }, [
+    isSimulating,
+    editMode,
+    blindEval,
+    trainingMode,
+    aimAnalysis,
+    tableGeometry,
+    aimAngle,
+    shotPreviewOptions,
+    shotSpeed,
+    showToast,
+  ]);
+
+  // Reveal Blind Aim without shooting
+  const handleRevealBlind = useCallback(() => {
+    if (!aimAnalysis) return;
+    const ev = evaluateBlindAim(
+      ballsRef.current,
+      tableGeometry,
+      aimAnalysis,
+      aimAngle,
+      shotPreviewOptions
+    );
+    setBlindEval(ev);
+  }, [aimAnalysis, tableGeometry, aimAngle, shotPreviewOptions]);
+
+  // Snap aim directly onto Ghost Ball (or Throw-compensated line) in Learn mode
+  const handleSnapToGhost = useCallback(
+    (useThrowComp: boolean) => {
+      if (!aimAnalysis || trainingMode === 'blind') return;
+      setAimAngle(
+        useThrowComp ? aimAnalysis.compensatedAimAngle : aimAnalysis.geometricAimAngle
+      );
+      showToast(
+        useThrowComp
+          ? 'Auf Throw-korrigierte Linie ausgerichtet'
+          : 'Exakt auf Ghost Ball ausgerichtet'
+      );
+    },
+    [aimAnalysis, trainingMode, showToast]
+  );
+
+  // Reset Shot to exact starting positions (key R)
+  const handleResetShot = useCallback(() => {
+    simRunningRef.current = false;
+    strokeAnimRef.current.phase = 'idle';
+    const restored = cloneBalls(resetSnapshot);
+    ballsRef.current = restored;
+    setBalls(restored);
+    setIsSimulating(false);
+    setBlindEval(null);
+    setLastShotEvents(null);
+    if (trainingMode === 'blind') {
+      orientAimTowardTarget(
+        restored,
+        tableGeometry,
+        preferredBallId,
+        lockedPocketId,
+        'blind'
+      );
+    }
+  }, [
+    resetSnapshot,
+    trainingMode,
+    orientAimTowardTarget,
+    tableGeometry,
+    preferredBallId,
+    lockedPocketId,
+  ]);
+
+  // Load Drill
+  const handleSelectDrill = useCallback(
+    (drill: DrillDefinition) => {
+      simRunningRef.current = false;
+      strokeAnimRef.current.phase = 'idle';
+      const spawned = instantiateDrillBalls(drill, tableGeometry);
+      ballsRef.current = spawned;
+      setBalls(spawned);
+      setResetSnapshot(cloneBalls(spawned));
+      setActiveDrillId(drill.id);
+      setActiveTip(drill.tip);
+      setLockedPocketId(drill.targetPocketId);
+      setPreferredBallId(drill.targetBallId);
+      setShotSpeed(drill.recommendedSpeed);
+      setTipX(0);
+      setTipY(0);
+      setIsSimulating(false);
+      setBlindEval(null);
+      setLastShotEvents(null);
+      setEditMode(false);
+      sceneRef.current?.resetStandingOrbit();
+      orientAimTowardTarget(
+        spawned,
+        tableGeometry,
+        drill.targetBallId,
+        drill.targetPocketId,
+        trainingMode
+      );
+    },
+    [tableGeometry, orientAimTowardTarget, trainingMode]
+  );
+
+  const handleLoadFullRack = useCallback(() => {
+    simRunningRef.current = false;
+    strokeAnimRef.current.phase = 'idle';
+    const rack = createFullNineBallRack(tableGeometry);
+    ballsRef.current = rack;
+    setBalls(rack);
+    setResetSnapshot(cloneBalls(rack));
+    setActiveDrillId('full-9ball');
+    setActiveTip('Volles 9-Ball-Rack aufgebaut – nutze max. Power für den Anstoß!');
+    setLockedPocketId(null);
+    setPreferredBallId(1);
+    setShotSpeed(4.8);
+    setTipX(0);
+    setTipY(0);
+    setIsSimulating(false);
+    setBlindEval(null);
+    setLastShotEvents(null);
+    setEditMode(false);
+    setAimAngle(0);
+  }, [tableGeometry]);
+
+  const handleSaveCustomDrill = useCallback(
+    (name: string) => {
+      const maxX = tableGeometry.halfL - BALL_RADIUS * 1.45;
+      const maxZ = tableGeometry.halfW - BALL_RADIUS * 1.45;
+      const active = ballsRef.current.filter((b) => !b.pocketed);
+      const firstObj = active.find((b) => b.id > 0)?.id ?? 1;
+      const newDrill: DrillDefinition = {
+        id: `custom-${Date.now()}`,
+        name,
+        category: '9-Ball',
+        difficulty: 'Mittel',
+        description: 'Eigener gespeicherter Problemstoß',
+        tip: 'Eigener Problemstoß – mit Taste R beliebig oft wiederholen.',
+        targetPocketId: lockedPocketId ?? 'TR',
+        targetBallId: preferredBallId ?? firstObj,
+        recommendedSpeed: shotSpeed,
+        isCustom: true,
+        balls: active.map((b) => ({
+          id: b.id,
+          nx: Math.max(-0.98, Math.min(0.98, b.x / maxX)),
+          nz: Math.max(-0.98, Math.min(0.98, b.z / maxZ)),
+        })),
+      };
+      const updated = [newDrill, ...customDrills];
+      setCustomDrills(updated);
+      saveCustomDrills(updated);
+      setActiveDrillId(newDrill.id);
+      showToast(`Problemstoß „${name}“ gespeichert!`);
+    },
+    [tableGeometry, lockedPocketId, preferredBallId, shotSpeed, customDrills, showToast]
+  );
+
+  const handleDeleteCustomDrill = useCallback(
+    (id: string) => {
+      const updated = customDrills.filter((d) => d.id !== id);
+      setCustomDrills(updated);
+      saveCustomDrills(updated);
+    },
+    [customDrills]
+  );
+
+  const handleToggleBallOnTable = useCallback(
+    (ballId: number) => {
+      const exists = ballsRef.current.some((b) => b.id === ballId && !b.pocketed);
+      let next: BallState[];
+      if (exists) {
+        const objsRemaining = ballsRef.current.filter(
+          (b) => b.id > 0 && !b.pocketed && b.id !== ballId
+        );
+        if (objsRemaining.length === 0) {
+          showToast('Mindestens 1 Objektball muss auf dem Tisch bleiben.');
+          return;
+        }
+        next = ballsRef.current.filter((b) => b.id !== ballId);
+      } else {
+        // Place cleanly near center without overlapping existing balls
+        const clean = ballsRef.current.filter((b) => b.id !== ballId);
+        let px = 0.1 * ((ballId % 3) - 1);
+        let pz = 0.1 * (Math.floor(ballId / 3) - 1);
+        for (let tries = 0; tries < 20; tries++) {
+          const hit = clean.some(
+            (o) => !o.pocketed && Math.hypot(o.x - px, o.z - pz) < 2.3 * BALL_RADIUS
+          );
+          if (!hit) break;
+          px += 0.08;
+          if (px > tableGeometry.halfL - 0.15) {
+            px = -0.3;
+            pz += 0.08;
+          }
+        }
+        next = [...clean, createBall(ballId, px, pz)];
+      }
+      ballsRef.current = next;
+      setBalls(cloneBalls(next));
+      setResetSnapshot(cloneBalls(next));
+    },
+    [tableGeometry, showToast]
+  );
+
+  const handleUpdateProfile = useCallback((patch: Partial<PlayerProfile>) => {
+    setProfile((prev) => {
+      const next = { ...prev, ...patch };
+      saveProfile(next);
+      return next;
+    });
+  }, []);
+
+  const handleSwitchMode = useCallback(
+    (nextMode: TrainingMode) => {
+      setTrainingMode(nextMode);
+      setBlindEval(null);
+      if (nextMode === 'blind') {
+        orientAimTowardTarget(
+          ballsRef.current,
+          tableGeometry,
+          preferredBallId,
+          lockedPocketId,
+          'blind'
+        );
+        showToast('Blind-Modus: Ziele nach Auge – dann „Prüfen“ oder „Stoßen“!');
+      }
+    },
+    [orientAimTowardTarget, tableGeometry, preferredBallId, lockedPocketId, showToast]
+  );
+
+  // Keyboard shortcuts for MacBook
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement
+      ) {
+        return;
+      }
+
+      if (e.key === '1') setCameraMode('queue');
+      else if (e.key === '2') {
+        sceneRef.current?.resetStandingOrbit();
+        setCameraMode('standing');
+      } else if (e.key === '3') setCameraMode('topdown');
+      else if (e.key === '4') setCameraMode('pocket');
+      else if (e.key === 'g' || e.key === 'G') setShowGhostBall((v) => !v);
+      else if (e.key === 'r' || e.key === 'R') handleResetShot();
+      else if (e.key === 'b' || e.key === 'B') {
+        handleSwitchMode(trainingMode === 'blind' ? 'learn' : 'blind');
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        const step = e.shiftKey ? 0.05 : 0.25;
+        setAimAngle((a) => normalizeAngle(a - (step * Math.PI) / 180));
+        setBlindEval(null);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        const step = e.shiftKey ? 0.05 : 0.25;
+        setAimAngle((a) => normalizeAngle(a + (step * Math.PI) / 180));
+        setBlindEval(null);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setShotSpeed((s) => Math.min(5.5, Math.round((s + 0.2) * 10) / 10));
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setShotSpeed((s) => Math.max(0.5, Math.round((s - 0.2) * 10) / 10));
+      } else if (e.code === 'Space') {
+        e.preventDefault();
+        handleShoot();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleResetShot, handleShoot, handleSwitchMode, trainingMode]);
+
+  const speedLabel =
+    shotSpeed < 1.3
+      ? 'Soft'
+      : shotSpeed < 2.4
+        ? 'Mittel'
+        : shotSpeed < 3.6
+          ? 'Fest'
+          : 'Power';
+
+  const hideTelemetry = trainingMode === 'blind' && !blindEval;
+
+  return (
+    <div className="relative w-full h-[100dvh] overflow-hidden bg-[#090e16] select-none">
+      {/* 100% Fullscreen 3D Canvas */}
+      <div ref={canvasHostRef} className="absolute inset-0 w-full h-full" />
+
+      {/* TOP HUD STACK (Prevents overlap on narrow mobile screens when controls wrap) */}
+      <div className="pointer-events-none absolute top-0 left-0 right-0 z-20 p-2.5 sm:p-3.5 flex flex-col gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* Left: Mode Switcher + Table Badge */}
+          <div className="pointer-events-auto flex items-center gap-1.5 flex-wrap">
+            <div className="flex items-center rounded-full bg-slate-950/80 border border-slate-700/70 backdrop-blur-md p-0.5 shadow-lg">
+              {(
+                [
+                  { id: 'learn', label: 'Lern-Modus' },
+                  { id: 'blind', label: 'Blind-Zielen' },
+                  { id: 'free', label: 'Frei' },
+                ] as const
+              ).map(({ id, label }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => handleSwitchMode(id)}
+                  className={`px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-semibold transition ${
+                    trainingMode === id
+                      ? id === 'blind'
+                        ? 'bg-amber-400 text-slate-950 shadow'
+                        : 'bg-sky-400 text-slate-950 shadow'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                const nextSize: TableSize =
+                  tablePrefs.tableSize === '7ft' ? '9ft' : '7ft';
+                const next = { ...tablePrefs, tableSize: nextSize };
+                setTablePrefs(next);
+                saveTablePrefs(next);
+                showToast(
+                  `Tisch gewechselt: ${nextSize === '7ft' ? '7-ft Barbox' : '9-ft Turnier'}`
+                );
+              }}
+              className="px-2.5 py-1.5 rounded-full bg-slate-950/80 hover:bg-slate-900 border border-slate-700/70 backdrop-blur-md text-[11px] font-bold text-sky-300 shadow-lg transition"
+              title="Schnell zwischen 7-ft und 9-ft wechseln"
+            >
+              {tablePrefs.tableSize}
+            </button>
+          </div>
+
+          {/* Right: Camera Pills + Menu Button */}
+          <div className="pointer-events-auto flex items-center gap-1.5">
+            <div className="flex items-center rounded-full bg-slate-950/80 border border-slate-700/70 backdrop-blur-md p-0.5 shadow-lg">
+              {(
+                [
+                  { id: 'queue', label: 'Queue', key: '1' },
+                  { id: 'standing', label: `${profile.heightCm}cm`, key: '2' },
+                  { id: 'topdown', label: 'Top', key: '3' },
+                  { id: 'pocket', label: 'Tasche', key: '4' },
+                ] as const
+              ).map(({ id, label, key }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => {
+                    if (id === 'standing') sceneRef.current?.resetStandingOrbit();
+                    setCameraMode(id);
+                  }}
+                  title={`Kamera ${label} (Taste ${key})`}
+                  className={`px-2 sm:px-2.5 py-1 rounded-full text-[11px] font-medium transition ${
+                    cameraMode === id
+                      ? 'bg-slate-100 text-slate-950 font-bold'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-950/85 hover:bg-slate-900 border border-slate-700/80 backdrop-blur-md text-xs font-semibold text-white shadow-lg"
+            >
+              <Menu className="w-4 h-4 text-sky-400" />
+              <span className="hidden sm:inline">Drills &amp; Profil</span>
+            </button>
+          </div>
+        </div>
+
+        {/* LIVE AIMING TELEMETRY PILL (Fractional Aiming, Cut Angle, Throw Shift) */}
+        {!hideTelemetry && aimAnalysis && !editMode && (
+          <div className="flex justify-center">
+            <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 px-3.5 py-1.5 rounded-full bg-slate-950/80 border border-slate-700/70 backdrop-blur-md shadow-xl text-xs max-w-full">
+              <span className="font-bold text-sky-300">
+                {aimAnalysis.fraction.label}
+              </span>
+              <span className="text-slate-500">·</span>
+              <span className="font-mono text-slate-200">
+                {aimAnalysis.fraction.cutAngleDeg.toFixed(1)}°
+              </span>
+              <span className="hidden sm:inline text-slate-500">·</span>
+              <span className="hidden sm:inline text-slate-300">
+                {aimAnalysis.fraction.overlapPercent}% Überlappung
+              </span>
+
+              {Math.abs(aimAnalysis.throwShiftDeg) >= 0.35 && (
+                <>
+                  <span className="text-slate-500">·</span>
+                  <button
+                    type="button"
+                    onClick={() => handleSnapToGhost(true)}
+                    className="text-amber-300 hover:text-amber-200 font-medium flex items-center gap-1"
+                    title="Klicken um auf die Throw-/Squirt-korrigierte Linie auszurichten"
+                  >
+                    <Sparkles className="w-3 h-3" />
+                    Throw {aimAnalysis.throwShiftDeg > 0 ? '+' : ''}
+                    {aimAnalysis.throwShiftDeg.toFixed(1)}°
+                  </button>
+                </>
+              )}
+
+              {trainingMode === 'learn' && (
+                <button
+                  type="button"
+                  onClick={() => handleSnapToGhost(false)}
+                  className="ml-1 px-2 py-0.5 rounded-full bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/40 text-sky-200 text-[10px] font-semibold"
+                  title="Exakt auf Ghost Ball zentrieren"
+                >
+                  Ghost
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* BLIND-AIMING RESULT BANNER */}
+        {blindEval && (
+          <div className="flex justify-center">
+            <div
+              className={`pointer-events-auto px-4 py-2 rounded-2xl border backdrop-blur-xl shadow-2xl text-center max-w-[92vw] ${
+                blindEval.grade === 'perfect'
+                  ? 'bg-emerald-950/90 border-emerald-400/60 text-emerald-100'
+                  : blindEval.grade === 'good'
+                    ? 'bg-sky-950/90 border-sky-400/60 text-sky-100'
+                    : 'bg-rose-950/90 border-rose-400/60 text-rose-100'
+              }`}
+            >
+              <div className="text-xs sm:text-sm font-bold">{blindEval.diagnosis}</div>
+              <div className="text-[11px] opacity-85 mt-0.5">
+                {blindEval.wouldPocket
+                  ? 'Dieser Stoß fällt sauber in die Tasche!'
+                  : 'Mit diesem Zielpunkt würde der Ball vorbeigehen.'}{' '}
+                <span className="text-sky-300">
+                  (Blau = Ghost Ball, Rot/Grün = Dein Ziel)
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* BALL EDITOR BANNER */}
+        {editMode && (
+          <div className="flex justify-center">
+            <div className="pointer-events-auto px-4 py-2 rounded-full bg-amber-500/95 text-slate-950 text-xs font-bold shadow-xl flex items-center gap-2">
+              <Move className="w-4 h-4" />
+              <span>Kugeln direkt auf dem Tisch verschieben</span>
+              <button
+                type="button"
+                onClick={() => setEditMode(false)}
+                className="ml-1 px-2.5 py-0.5 rounded-full bg-slate-950 text-white text-[11px]"
+              >
+                Fertig
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* TOAST NOTIFICATION */}
+      {toastMsg && (
+        <div className="pointer-events-none absolute top-1/2 -translate-y-1/2 left-1/2 -translate-x-1/2 z-30 px-4 py-2 rounded-full bg-slate-950/90 border border-slate-700 text-xs font-semibold text-white shadow-2xl">
+          {toastMsg}
+        </div>
+      )}
+
+      {/* STANDING <-> QUEUE QUICK PRE-SHOT TRANSITION BUTTON */}
+      {!editMode && (cameraMode === 'standing' || cameraMode === 'queue') && (
+        <div className="absolute left-2.5 sm:left-4 bottom-24 sm:bottom-24 z-20">
+          <button
+            type="button"
+            onClick={() => {
+              if (cameraMode === 'standing') {
+                setCameraMode('queue');
+              } else {
+                sceneRef.current?.resetStandingOrbit();
+                setCameraMode('standing');
+              }
+            }}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-full bg-slate-950/80 hover:bg-slate-900 border border-slate-700/70 backdrop-blur-md text-xs font-semibold text-slate-200 shadow-lg transition"
+          >
+            {cameraMode === 'standing' ? (
+              <>
+                <ArrowDownToLine className="w-3.5 h-3.5 text-sky-400" />
+                <span>Runter in den Stoß</span>
+              </>
+            ) : (
+              <>
+                <ArrowUpFromLine className="w-3.5 h-3.5 text-sky-400" />
+                <span>Aufstehen ({profile.heightCm} cm)</span>
+              </>
+            )}
+          </button>
+        </div>
+      )}
+
+      {/* INTERACTIVE CUE BALL TIP-OFFSET POPOVER */}
+      {cuePadOpen && (
+        <div className="absolute right-2.5 sm:right-4 bottom-24 z-30">
+          <CueBallPad
+            tipX={tipX}
+            tipY={tipY}
+            elevationDeg={elevationDeg}
+            shaftType={profile.shaftType}
+            enableSquirt={profile.enableSquirt}
+            onChangeTip={(x, y) => {
+              setTipX(x);
+              setTipY(y);
+            }}
+            onChangeElevation={setElevationDeg}
+            onClose={() => setCuePadOpen(false)}
+          />
+        </div>
+      )}
+
+      {/* BOTTOM CONTROL DOCK (MacBook + Smartphone Touch Friendly) */}
+      <div className="pointer-events-none absolute bottom-0 left-0 right-0 z-20 p-2.5 sm:p-4 flex flex-col items-center gap-2">
+        {/* Subtle Drill Tip on Desktop when not busy */}
+        {activeTip && !blindEval && !isSimulating && (
+          <div className="hidden md:block px-3 py-1 rounded-full bg-slate-950/60 border border-slate-800/70 text-[11px] text-slate-400 backdrop-blur-sm">
+            {activeTip} ·{' '}
+            <span className="text-slate-500">
+              {SHAFT_SPECS[profile.shaftType].shortLabel} · Tasten: ←/→ Feinzielen · Leertaste Stoß · R Reset
+            </span>
+          </div>
+        )}
+
+        {/* Main Bottom Controls Row */}
+        <div className="pointer-events-auto w-full max-w-4xl flex flex-wrap items-center justify-between gap-2">
+          {/* Left: Quick Toggles (Ghost Ball, Edit Balls, Reset) */}
+          <div className="flex items-center gap-1.5">
+            {trainingMode === 'learn' && (
+              <button
+                type="button"
+                onClick={() => setShowGhostBall((v) => !v)}
+                className={`p-2 sm:px-3 sm:py-2 rounded-full border backdrop-blur-md text-xs font-semibold flex items-center gap-1.5 shadow-lg transition ${
+                  showGhostBall
+                    ? 'bg-sky-500/20 border-sky-400/60 text-sky-200'
+                    : 'bg-slate-950/80 border-slate-700/70 text-slate-400'
+                }`}
+                title="Ghost Ball ein-/ausblenden (Taste G)"
+              >
+                {showGhostBall ? (
+                  <Eye className="w-4 h-4" />
+                ) : (
+                  <EyeOff className="w-4 h-4" />
+                )}
+                <span className="hidden sm:inline">Ghost Ball</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                const next = !editMode;
+                setEditMode(next);
+                if (next) setCameraMode('topdown');
+              }}
+              className={`p-2 sm:px-3 sm:py-2 rounded-full border backdrop-blur-md text-xs font-semibold flex items-center gap-1.5 shadow-lg transition ${
+                editMode
+                  ? 'bg-amber-400 border-amber-300 text-slate-950'
+                  : 'bg-slate-950/80 border-slate-700/70 text-slate-200 hover:bg-slate-900'
+              }`}
+              title="Kugeln frei auf den Tisch legen"
+            >
+              <Move className="w-4 h-4" />
+              <span className="hidden sm:inline">Legen</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleResetShot}
+              className="p-2 sm:px-3 sm:py-2 rounded-full bg-slate-950/80 hover:bg-slate-900 border border-slate-700/70 backdrop-blur-md text-xs font-semibold text-slate-200 flex items-center gap-1.5 shadow-lg transition"
+              title="Stoß wiederholen (Taste R)"
+            >
+              <RotateCcw className="w-4 h-4" />
+              <span className="hidden sm:inline">Reset</span>
+            </button>
+          </div>
+
+          {/* Center: Ultrafine Micrometer Aim Wheel */}
+          <FineAimWheel
+            disabled={isSimulating || editMode}
+            onAimDelta={(delta) => {
+              setAimAngle((prev) => normalizeAngle(prev + delta));
+              setBlindEval(null);
+            }}
+          />
+
+          {/* Right: Speed Slider, Cue Ball Effet Button, Reveal/Shoot Button */}
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            {/* Speed Control */}
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-950/80 border border-slate-700/70 backdrop-blur-md shadow-lg">
+              <div className="flex flex-col leading-none">
+                <span className="text-[9px] uppercase tracking-wider text-slate-400">
+                  {speedLabel}
+                </span>
+                <span className="text-[11px] font-mono font-bold text-sky-300">
+                  {shotSpeed.toFixed(1)}
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0.5}
+                max={5.5}
+                step={0.1}
+                value={shotSpeed}
+                onChange={(e) => setShotSpeed(Number(e.target.value))}
+                className="w-16 sm:w-24"
+                title="Stoßstärke in m/s (Pfeil hoch/runter)"
+              />
+            </div>
+
+            {/* Mini Cue Ball Effet Trigger */}
+            <button
+              type="button"
+              onClick={() => setCuePadOpen((v) => !v)}
+              title="Treffpunkt / Effet an der Weißen einstellen"
+              className={`relative w-9 h-9 rounded-full bg-gradient-to-br from-[#faf8f2] to-[#c9c0ad] border-2 shadow-lg flex items-center justify-center transition ${
+                cuePadOpen || Math.hypot(tipX, tipY) > 0.05
+                  ? 'border-sky-400 scale-105'
+                  : 'border-slate-600'
+              }`}
+            >
+              <span
+                className="absolute w-2.5 h-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-sky-600 border border-white"
+                style={{
+                  left: `${50 + tipX * 32}%`,
+                  top: `${50 - tipY * 32}%`,
+                }}
+              />
+            </button>
+
+            {/* Blind-Mode Check Button */}
+            {trainingMode === 'blind' && !blindEval && (
+              <button
+                type="button"
+                onClick={handleRevealBlind}
+                disabled={isSimulating || editMode}
+                className="px-3 py-2 rounded-full bg-amber-400 hover:bg-amber-300 disabled:opacity-40 text-slate-950 text-xs font-bold flex items-center gap-1 shadow-lg transition"
+              >
+                <Crosshair className="w-4 h-4" />
+                <span>Prüfen</span>
+              </button>
+            )}
+
+            {/* Primary Shoot Button */}
+            <button
+              type="button"
+              onClick={handleShoot}
+              disabled={isSimulating || editMode}
+              className="px-4 py-2 rounded-full bg-emerald-400 hover:bg-emerald-300 active:scale-95 disabled:opacity-40 text-slate-950 text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shadow-[0_0_20px_rgba(52,211,153,0.35)] transition"
+            >
+              <Play className="w-4 h-4 fill-current" />
+              <span>Stoß</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* SLIDE-OVER DRAWER (Drills, Table, Profile 185cm/Wood, Stats & Sync) */}
+      <ControlDrawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        builtinDrills={BUILTIN_DRILLS}
+        customDrills={customDrills}
+        activeDrillId={activeDrillId}
+        onSelectDrill={handleSelectDrill}
+        onLoadFullRack={handleLoadFullRack}
+        onSaveCustomDrill={handleSaveCustomDrill}
+        onDeleteCustomDrill={handleDeleteCustomDrill}
+        onCopyShareLink={() => {
+          const url = encodeShotShareUrl(
+            ballsRef.current,
+            tableGeometry,
+            lockedPocketId ?? 'TR'
+          );
+          navigator.clipboard?.writeText(url).catch(() => {});
+          showToast('Stoß-Link kopiert – einfach am Smartphone/MacBook öffnen!');
+        }}
+        tableSize={tablePrefs.tableSize}
+        pocketDifficulty={tablePrefs.pocketDifficulty}
+        onChangeTableSize={(s) => {
+          const next = { ...tablePrefs, tableSize: s };
+          setTablePrefs(next);
+          saveTablePrefs(next);
+        }}
+        onChangePocketDifficulty={(p) => {
+          const next = { ...tablePrefs, pocketDifficulty: p };
+          setTablePrefs(next);
+          saveTablePrefs(next);
+        }}
+        editMode={editMode}
+        onToggleEditMode={() => {
+          const next = !editMode;
+          setEditMode(next);
+          if (next) setCameraMode('topdown');
+        }}
+        activeBallIds={balls
+          .filter((b) => b.id > 0 && !b.pocketed)
+          .map((b) => b.id)}
+        onToggleBallOnTable={handleToggleBallOnTable}
+        profile={profile}
+        onUpdateProfile={handleUpdateProfile}
+        stats={stats}
+        onResetStats={() => {
+          const empty = loadStats();
+          empty.totalShots = 0;
+          empty.pottedShots = 0;
+          empty.blindAttempts = 0;
+          empty.blindPerfect = 0;
+          empty.blindGood = 0;
+          empty.totalBlindErrorDeg = 0;
+          empty.currentStreak = 0;
+          empty.bestStreak = 0;
+          for (const k of ['straight', 'medium', 'cut', 'thin'] as const) {
+            empty.byAngle[k] = { attempts: 0, potted: 0, totalErrorDeg: 0 };
+          }
+          setStats(empty);
+          saveStats(empty);
+          showToast('Statistik zurückgesetzt.');
+        }}
+        onBackupImported={() => {
+          setProfile(loadProfile());
+          setTablePrefs(loadTablePrefs());
+          setCustomDrills(loadCustomDrills());
+          setStats(loadStats());
+        }}
+      />
+    </div>
+  );
+}
+
+export default App;

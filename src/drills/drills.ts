@@ -710,12 +710,12 @@ export function generateStageFocusSequence(
 export type CornerPocketId = 'TR' | 'BR' | 'TL' | 'BL';
 
 export const POCKET_DISPLAY_LABELS: Record<PocketId, string> = {
-  TL: '↖ Top-Left',
-  TM: '↑ Top Side',
-  TR: '↗ Top-Right',
-  BL: '↙ Bottom-Left',
-  BM: '↓ Bottom Side',
-  BR: '↘ Bottom-Right',
+  TR: '↖ Foot-Left',
+  BR: '↗ Foot-Right',
+  TL: '↙ Head-Left',
+  BL: '↘ Head-Right',
+  TM: '← Left Side',
+  BM: '→ Right Side',
 };
 
 export const CORNER_POCKET_META: Array<{
@@ -723,15 +723,15 @@ export const CORNER_POCKET_META: Array<{
   shortLabel: string;
   courseCutSide: 'left' | 'right';
 }> = [
-  { id: 'TR', shortLabel: '↗ Top-Right', courseCutSide: 'left' },
-  { id: 'BR', shortLabel: '↘ Bottom-Right', courseCutSide: 'right' },
-  { id: 'TL', shortLabel: '↖ Top-Left', courseCutSide: 'right' },
-  { id: 'BL', shortLabel: '↙ Bottom-Left', courseCutSide: 'left' },
+  { id: 'TR', shortLabel: '↖ Foot-Left', courseCutSide: 'left' },
+  { id: 'BR', shortLabel: '↗ Foot-Right', courseCutSide: 'right' },
+  { id: 'TL', shortLabel: '↙ Head-Left', courseCutSide: 'right' },
+  { id: 'BL', shortLabel: '↘ Head-Right', courseCutSide: 'left' },
 ];
 
 /**
- * Mirrors the canonical Top-Right 6-Stage Course onto any of the 4 corner pockets,
- * giving exact Left Cuts (Top-Right, Bottom-Left) and exact Right Cuts (Bottom-Right, Top-Left)!
+ * Mirrors the canonical Foot-Left (TR) 6-Stage Course onto any of the 4 corner pockets,
+ * giving exact Left Cuts (Foot-Left, Head-Right) and exact Right Cuts (Foot-Right, Head-Left)!
  */
 export function transformCourseForCorner(
   baseSteps: DrillSequenceStep[],

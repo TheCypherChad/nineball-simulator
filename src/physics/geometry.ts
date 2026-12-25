@@ -194,12 +194,12 @@ export function buildTableGeometry(
   });
 
   const pockets: PocketGeometry[] = [
-    makeCornerPocket('TL', 'Top-Left Corner', -1, -1),
-    makeSidePocket('TM', 'Top Side Pocket', -1),
-    makeCornerPocket('TR', 'Top-Right Corner', 1, -1),
-    makeCornerPocket('BL', 'Bottom-Left Corner', -1, 1),
-    makeSidePocket('BM', 'Bottom Side Pocket', 1),
-    makeCornerPocket('BR', 'Bottom-Right Corner', 1, 1),
+    makeCornerPocket('TL', 'Head-Left Corner', -1, -1),
+    makeSidePocket('TM', 'Left Side Pocket', -1),
+    makeCornerPocket('TR', 'Foot-Left Corner', 1, -1),
+    makeCornerPocket('BL', 'Head-Right Corner', -1, 1),
+    makeSidePocket('BM', 'Right Side Pocket', 1),
+    makeCornerPocket('BR', 'Foot-Right Corner', 1, 1),
   ];
 
   return {

@@ -4,13 +4,14 @@ import {
   CameraMode,
   MAX_TIP_OFFSET_RATIO,
   PlayerProfile,
-  SHAFT_SPECS,
+  ShaftType,
   standingEyeHeightAboveSlate,
 } from '../physics/constants';
 import { BallState, ShotEvents } from '../physics/engine';
 import { PocketId, TableGeometry } from '../physics/geometry';
 import { AimAnalysis, BlindEvaluation } from '../aiming/aiming';
 import { buildTable3D, BuiltTable3D } from './TableBuilder';
+import { buildCue3D, BuiltCue3D } from './CueBuilder';
 import { createBallTexture, createContactShadowTexture } from './textures';
 
 export interface SceneRenderState {
@@ -57,9 +58,10 @@ export class SceneManager {
   private shadowGeo: THREE.PlaneGeometry;
   private lastMeaslesSetting = true;
 
-  // Cue stick group
+  // Cue stick group (McDermott Lucky L10 / Carbon LD)
   private cueGroup: THREE.Group;
-  private cueShaftMat: THREE.MeshStandardMaterial;
+  private cue3D: BuiltCue3D | null = null;
+  private currentShaftType: ShaftType = 'wood';
 
   // Aiming overlays
   private overlayGroup: THREE.Group;
@@ -194,14 +196,9 @@ export class SceneManager {
     this.shadowGeo = new THREE.PlaneGeometry(BALL_RADIUS * 2.55, BALL_RADIUS * 2.55);
     this.shadowTex = createContactShadowTexture();
 
-    // 4. Cue Stick (authentic 1.47 m pool cue with ferrule, blue tip, taper, wrap)
+    // 4. Cue Stick (1:1 McDermott Lucky L10 58" / Carbon LD)
     this.cueGroup = new THREE.Group();
-    this.cueShaftMat = new THREE.MeshStandardMaterial({
-      color: SHAFT_SPECS.wood.colorHex,
-      roughness: 0.34,
-      metalness: 0.06,
-    });
-    this.buildCueStickMesh();
+    this.rebuildCue('wood');
     this.scene.add(this.cueGroup);
 
     // 5. Aiming & Trace Overlays
@@ -311,44 +308,15 @@ export class SceneManager {
     }
   }
 
-  private buildCueStickMesh(): void {
-    // Cue extends along -X in local cueGroup space, with leather tip at x = 0
-    // Tip (blue chalked leather, 8 mm)
-    const tipGeo = new THREE.CylinderGeometry(0.0061, 0.0064, 0.008, 16);
-    tipGeo.rotateZ(Math.PI / 2);
-    const tipMat = new THREE.MeshStandardMaterial({ color: '#1d4ed8', roughness: 0.9 });
-    const tip = new THREE.Mesh(tipGeo, tipMat);
-    tip.position.x = -0.004;
-    this.cueGroup.add(tip);
-
-    // White ferrule (22 mm)
-    const ferruleGeo = new THREE.CylinderGeometry(0.0064, 0.0065, 0.022, 16);
-    ferruleGeo.rotateZ(Math.PI / 2);
-    const ferruleMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.25 });
-    const ferrule = new THREE.Mesh(ferruleGeo, ferruleMat);
-    ferrule.position.x = -0.019;
-    this.cueGroup.add(ferrule);
-
-    // Shaft (0.72 m tapered)
-    const shaftGeo = new THREE.CylinderGeometry(0.0065, 0.0106, 0.72, 18);
-    shaftGeo.rotateZ(Math.PI / 2);
-    const shaft = new THREE.Mesh(shaftGeo, this.cueShaftMat);
-    shaft.position.x = -0.03 - 0.36;
-    shaft.castShadow = true;
-    this.cueGroup.add(shaft);
-
-    // Butt section (0.72 m dark stained maple / wrap)
-    const buttGeo = new THREE.CylinderGeometry(0.0108, 0.016, 0.72, 18);
-    buttGeo.rotateZ(Math.PI / 2);
-    const buttMat = new THREE.MeshStandardMaterial({
-      color: '#1e1b18',
-      roughness: 0.45,
-      metalness: 0.15,
-    });
-    const butt = new THREE.Mesh(buttGeo, buttMat);
-    butt.position.x = -0.75 - 0.36;
-    butt.castShadow = true;
-    this.cueGroup.add(butt);
+  private rebuildCue(shaftType: ShaftType): void {
+    this.currentShaftType = shaftType;
+    if (this.cue3D) {
+      this.cueGroup.remove(this.cue3D.group);
+      this.cue3D.dispose();
+    }
+    this.cue3D = buildCue3D(shaftType);
+    this.cueGroup.add(this.cue3D.group);
+    this.forceRender = true;
   }
 
   private lastRenderSig = '';
@@ -466,9 +434,11 @@ export class SceneManager {
       }
     }
 
-    // 2. Update Cue Stick visual
+    // 2. Update Cue Stick visual (McDermott Lucky L10 vs Carbon LD)
     const cueBall = state.balls.find((b) => b.id === 0 && !b.pocketed);
-    this.cueShaftMat.color.set(SHAFT_SPECS[state.profile.shaftType].colorHex);
+    if (state.profile.shaftType !== this.currentShaftType) {
+      this.rebuildCue(state.profile.shaftType);
+    }
     if (cueBall && state.cueVisible && !state.editMode) {
       this.cueGroup.visible = true;
       const dx = Math.cos(state.aimAngle);
@@ -904,6 +874,7 @@ export class SceneManager {
     window.removeEventListener('pointerup', this.handlePointerUp);
 
     this.table3D?.dispose();
+    this.cue3D?.dispose();
     this.ballGeo.dispose();
     this.shadowGeo.dispose();
     this.shadowTex.dispose();

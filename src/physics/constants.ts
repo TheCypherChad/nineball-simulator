@@ -89,21 +89,21 @@ export interface ShaftSpec {
 export const SHAFT_SPECS: Record<ShaftType, ShaftSpec> = {
   wood: {
     id: 'wood',
-    label: 'Standard-Holzoberteil (12,75 mm)',
-    shortLabel: 'Standard-Holz',
-    tipDiameter: 0.01275,
-    buttDiameter: 0.0215,
-    squirtFactor: 0.042, // ~2.4° max deflection (typical solid maple shaft)
-    colorHex: '#e6c28b',
+    label: 'McDermott Lucky L10 (13 mm Hardrock Maple)',
+    shortLabel: 'McDermott L10',
+    tipDiameter: 0.013, // Exact 13.0 mm medium leather tip
+    buttDiameter: 0.032, // Exact 32 mm lower butt collar
+    squirtFactor: 0.044, // ~2.5° max deflection (traditional solid Hardrock Maple + 26 mm ferrule)
+    colorHex: '#e6cb9c',
   },
   'low-deflection': {
     id: 'low-deflection',
     label: 'Low-Deflection / Carbon (12,0 mm)',
-    shortLabel: 'Low-Deflection',
+    shortLabel: 'Carbon LD',
     tipDiameter: 0.012,
-    buttDiameter: 0.0213,
+    buttDiameter: 0.0315,
     squirtFactor: 0.015, // ~0.86° max deflection
-    colorHex: '#22262e',
+    colorHex: '#1b1f27',
   },
 };
 

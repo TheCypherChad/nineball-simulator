@@ -628,7 +628,9 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                     >
                       <div className="text-xs font-bold">{SHAFT_SPECS[st].shortLabel}</div>
                       <div className="text-[10px] opacity-80 mt-0.5">
-                        {st === 'wood' ? '12,75 mm · mehr Versatz' : '12,0 mm · wenig Versatz'}
+                        {st === 'wood'
+                          ? '13 mm Maple · Pro Taper'
+                          : '12 mm Carbon · wenig Versatz'}
                       </div>
                     </button>
                   ))}

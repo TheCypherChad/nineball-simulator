@@ -69,10 +69,11 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
 
   const cushionClothMat = track(
     new THREE.MeshStandardMaterial({
-      color: '#0c5c84',
+      map: clothTextures.map,
+      color: '#bfe6fb',
       bumpMap: clothTextures.bumpMap,
       bumpScale: 0.001,
-      roughness: 0.84,
+      roughness: 0.86,
       metalness: 0.02,
     })
   );
@@ -90,47 +91,57 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
       map: woodTextures.map,
       bumpMap: woodTextures.bumpMap,
       bumpScale: 0.0007,
-      roughness: 0.2,
-      metalness: 0.07,
+      roughness: 0.22,
+      metalness: 0.06,
     })
   );
 
   const cabinetWoodMat = track(
     new THREE.MeshStandardMaterial({
       map: woodTextures.map,
-      color: '#9c7866',
-      roughness: 0.36,
-      metalness: 0.06,
+      color: '#8f6c5b',
+      roughness: 0.38,
+      metalness: 0.05,
     })
   );
 
   const darkTrimMat = track(
     new THREE.MeshStandardMaterial({
-      color: '#101216',
-      roughness: 0.5,
-      metalness: 0.16,
+      color: '#0c0e12',
+      roughness: 0.65,
+      metalness: 0.12,
     })
   );
 
-  // Subtle satin brushed-nickel / gunmetal Brunswick Gold Crown castings
+  // Authentic satin gunmetal / dark brushed pewter tournament castings (zero glaring white bevel!)
   const brushedNickelMat = track(
     new THREE.MeshStandardMaterial({
       map: nickelTex,
-      color: '#9ca4b0',
-      roughness: 0.27,
-      metalness: 0.86,
-      envMapIntensity: 0.9,
+      color: '#636b78',
+      roughness: 0.34,
+      metalness: 0.78,
+      envMapIntensity: 0.68,
     })
   );
 
+  // Molded matte-black vertically fluted tournament pocket boot / throat
   const pocketLeatherMat = track(
     new THREE.MeshStandardMaterial({
       map: leatherTextures.map,
       bumpMap: leatherTextures.bumpMap,
-      bumpScale: 0.0018,
-      color: '#202228',
-      roughness: 0.68,
-      metalness: 0.06,
+      bumpScale: 0.0016,
+      color: '#cfd6e2',
+      roughness: 0.78,
+      metalness: 0.04,
+      side: THREE.DoubleSide,
+    })
+  );
+
+  const pocketShadowCoreMat = track(
+    new THREE.MeshStandardMaterial({
+      color: '#050608',
+      roughness: 0.96,
+      metalness: 0.0,
       side: THREE.DoubleSide,
     })
   );
@@ -139,19 +150,21 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
     new THREE.MeshStandardMaterial({
       map: pocketNetTextures.map,
       alphaMap: pocketNetTextures.alphaMap,
-      alphaTest: 0.38,
-      color: '#d4dae4',
-      roughness: 0.84,
-      metalness: 0.04,
+      alphaTest: 0.4,
+      color: '#cfd6e4',
+      emissive: '#181c24',
+      emissiveIntensity: 0.42,
+      roughness: 0.82,
+      metalness: 0.05,
       side: THREE.DoubleSide,
     })
   );
 
   const pocketCordMat = track(
     new THREE.MeshStandardMaterial({
-      color: '#1b1e26',
-      roughness: 0.82,
-      metalness: 0.05,
+      color: '#14171e',
+      roughness: 0.84,
+      metalness: 0.04,
     })
   );
 
@@ -176,8 +189,8 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
   const { length, width, halfL, halfW } = table;
   const cushionDepth = 0.048;
   const cushionHeight = BALL_DIAMETER * 0.675; // ~38.6 mm above slate
-  const railWidth = 0.114; // Sleek ~4.5 inch tournament rail profile (less chunky)
-  const railTopY = cushionHeight + 0.0055; // ~44.1 mm above slate (low-profile flush step)
+  const railWidth = 0.114; // Sleek ~4.5 inch tournament rail profile
+  const railTopY = cushionHeight + 0.0055; // ~44.1 mm above slate
   const railThickness = 0.044;
 
   const railInnerX = halfL + cushionDepth;
@@ -190,8 +203,20 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
   const cornerCastingSpan = 0.205;
   const sideCastingHalfSpan = 0.105;
 
+  // Helper to punch all 6 pocket holes cleanly through any horizontal table layer
+  // (slate bed, shadow reveal, cabinet apron, trim molding) so NOTHING ever blocks a pocket well!
+  const addPocketCutoutHoles = (shape: THREE.Shape, radiusScale: number) => {
+    for (const pocket of table.pockets) {
+      const holeR = pocket.dropRadius * radiusScale;
+      const hole = new THREE.Path();
+      // Rx(-90°) maps shape +Y -> world -Z
+      hole.absarc(pocket.dropX, -pocket.dropZ, holeR, 0, Math.PI * 2, true);
+      shape.holes.push(hole);
+    }
+  };
+
   // =========================================================================
-  // 1. TRUE CARVED 6-HOLE SLATE BED (Real sunken pocket cutouts)
+  // 1. TRUE CARVED 6-HOLE SLATE BED (64-segment smooth pocket cutouts)
   // =========================================================================
   const bedHalfL = halfL + 0.125;
   const bedHalfW = halfW + 0.125;
@@ -201,21 +226,14 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
   slateShape.lineTo(bedHalfL, bedHalfW);
   slateShape.lineTo(-bedHalfL, bedHalfW);
   slateShape.closePath();
-
-  for (const pocket of table.pockets) {
-    const holeR = pocket.dropRadius * 1.01;
-    const hole = new THREE.Path();
-    // Rx(-90°) maps shape +Y -> world -Z
-    hole.absarc(pocket.dropX, -pocket.dropZ, holeR, 0, Math.PI * 2, true);
-    slateShape.holes.push(hole);
-  }
+  addPocketCutoutHoles(slateShape, 1.01);
 
   const slateDepth = 0.028;
   const slateGeo = track(
     new THREE.ExtrudeGeometry(slateShape, {
       depth: slateDepth,
       bevelEnabled: false,
-      curveSegments: 32,
+      curveSegments: 64,
     })
   );
 
@@ -230,7 +248,8 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
   }
   uvAttr.needsUpdate = true;
 
-  const slateMesh = new THREE.Mesh(slateGeo, clothMat);
+  // Group 0 = top/bottom cloth cap, Group 1 = dark slate cut walls inside pocket holes (NEVER blue!)
+  const slateMesh = new THREE.Mesh(slateGeo, [clothMat, darkTrimMat]);
   slateMesh.rotation.x = -Math.PI / 2;
   slateMesh.position.y = -slateDepth;
   slateMesh.receiveShadow = true;
@@ -285,10 +304,8 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
   const sChord = Math.sqrt(Math.max(0.0001, sHoleR * sHoleR - sDelta * sDelta));
 
   // =========================================================================
-  // 2. SEAMLESS ONE-PIECE MITERED K-55 CUSHIONS (ZERO detached jaw blocks!)
+  // 2. SEAMLESS ONE-PIECE MITERED K-55 CUSHIONS (Smooth 5-ring rounded cloth nose!)
   // =========================================================================
-  // Builds a single continuous watertight 3D cushion trapezoid whose ends are cleanly
-  // mitered from the exact physics pocket knuckles straight to the pocket casting lip!
   const addMonolithicCushion = (
     fl: [number, number], // Front-left knuckle (at nose line)
     fr: [number, number], // Front-right knuckle (at nose line)
@@ -299,11 +316,9 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
     const [inx, inz] = inwardNormal;
     const noseY = BALL_DIAMETER * 0.635;
     const topY = cushionHeight;
-    const undercut = 0.011; // Real K-55 lower shadow undercut (11 mm back from nose)
-    const topBevel = 0.007; // Upper cloth bevel from nose back to flat rail lip
 
-    // Project undercut & topBevel ALONG the exact jaw miter vectors (fl->bl and fr->br)
-    // so that every pocket jaw face is 100% COPLANAR (zero twisted quads or diagonal slits!)
+    // Project every profile offset ALONG the exact jaw miter vectors (fl->bl and fr->br)
+    // so every pocket jaw strip is 100% COPLANAR (zero twisted quads or diagonal slits!)
     const shiftAlongJaw = (
       front: [number, number],
       back: [number, number],
@@ -313,93 +328,113 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
       const vz = back[1] - front[1];
       const perpDepth = -(vx * inx + vz * inz);
       if (perpDepth > 1e-4) {
-        const t = Math.min(0.85, perpDist / perpDepth);
+        const t = Math.min(0.88, perpDist / perpDepth);
         return [front[0] + vx * t, front[1] + vz * t];
       }
       return [front[0] - inx * perpDist, front[1] - inz * perpDist];
     };
 
-    // 3 stacked quadrilateral rings (Bottom y=0, Nose y=noseY, Top y=topY)
-    const bFL = shiftAlongJaw(fl, bl, undercut);
-    const bFR = shiftAlongJaw(fr, br, undercut);
-    const tFL = shiftAlongJaw(fl, bl, topBevel);
-    const tFR = shiftAlongJaw(fr, br, topBevel);
-
-    // 12 vertices: 0..3 bottom, 4..7 nose, 8..11 top
-    const pts: Array<[number, number, number]> = [
-      // Bottom ring (y = 0)
-      [bFL[0], 0, bFL[1]],
-      [bFR[0], 0, bFR[1]],
-      [br[0], 0, br[1]],
-      [bl[0], 0, bl[1]],
-      // Nose ring (y = noseY) — exact physics contact line!
-      [fl[0], noseY, fl[1]],
-      [fr[0], noseY, fr[1]],
-      [br[0], noseY, br[1]],
-      [bl[0], noseY, bl[1]],
-      // Top ring (y = topY) — flush with mahogany rail inner face!
-      [tFL[0], topY, tFL[1]],
-      [tFR[0], topY, tFR[1]],
-      [br[0], topY, br[1]],
-      [bl[0], topY, bl[1]],
+    // 5-level rounded K-55 cushion nose profile: [heightY, setbackFromNoseM]
+    const profileLevels: ReadonlyArray<[number, number]> = [
+      [0, 0.0115], // Lower K-55 shadow undercut
+      [noseY - 0.0032, 0.0016], // Lower rounded nose roll
+      [noseY, 0.0], // Exact physics contact apex
+      [noseY + 0.0024, 0.0015], // Upper rounded nose roll
+      [topY, 0.0082], // Upper cloth bevel meeting flat top lip
     ];
 
-    const positions: number[] = [];
-    const uvs: number[] = [];
+    const leftFrontPts: Array<[number, number, number]> = [];
+    const rightFrontPts: Array<[number, number, number]> = [];
+    const rightBackPts: Array<[number, number, number]> = [];
+    const leftBackPts: Array<[number, number, number]> = [];
 
-    // Helper to push a quad (a, b, c, d) with flat-shaded crisp cushion facets
-    const pushQuad = (a: number, b: number, c: number, d: number) => {
-      const pa = pts[a];
-      const pb = pts[b];
-      const pc = pts[c];
-      const pd = pts[d];
-      positions.push(
-        pa[0], pa[1], pa[2],
-        pb[0], pb[1], pb[2],
-        pc[0], pc[1], pc[2],
-        pa[0], pa[1], pa[2],
-        pc[0], pc[1], pc[2],
-        pd[0], pd[1], pd[2]
-      );
-      uvs.push(
-        pa[0], pa[2],
-        pb[0], pb[2],
-        pc[0], pc[2],
-        pa[0], pa[2],
-        pc[0], pc[2],
-        pd[0], pd[2]
-      );
-    };
+    for (const [py, setback] of profileLevels) {
+      const lF = shiftAlongJaw(fl, bl, setback);
+      const rF = shiftAlongJaw(fr, br, setback);
+      leftFrontPts.push([lF[0], py, lF[1]]);
+      rightFrontPts.push([rF[0], py, rF[1]]);
+      rightBackPts.push([br[0], py, br[1]]);
+      leftBackPts.push([bl[0], py, bl[1]]);
+    }
 
-    // Check 2D winding of (fl -> fr -> br -> bl) in XZ so outward faces have correct normals
     const cross2D =
       (fr[0] - fl[0]) * (bl[1] - fl[1]) - (fr[1] - fl[1]) * (bl[0] - fl[0]);
     const flip = cross2D < 0;
 
-    const addFace = (a: number, b: number, c: number, d: number) => {
-      if (flip) pushQuad(a, d, c, b);
-      else pushQuad(a, b, c, d);
+    const positions: number[] = [];
+    const uvs: number[] = [];
+    const indices: number[] = [];
+
+    const addVertex = (p: [number, number, number]): number => {
+      const idx = positions.length / 3;
+      positions.push(p[0], p[1], p[2]);
+      uvs.push(p[0] + p[1] * 0.35, p[2] + p[1] * 0.35);
+      return idx;
     };
 
-    // Top cloth surface (flush cap)
-    addFace(8, 11, 10, 9);
-    // Upper front bevel (nose -> top)
-    addFace(4, 8, 9, 5);
-    // Lower front undercut (bottom -> nose)
-    addFace(0, 4, 5, 1);
-    // Left mitered pocket jaw (smooth continuous cloth-covered jaw!)
-    addFace(3, 7, 4, 0);
-    addFace(7, 11, 8, 4);
-    // Right mitered pocket jaw (smooth continuous cloth-covered jaw!)
-    addFace(1, 5, 6, 2);
-    addFace(5, 9, 10, 6);
-    // Back vertical face (tucked against mahogany rail)
-    addFace(2, 6, 7, 3);
-    addFace(6, 10, 11, 7);
+    const emitQuadIndices = (a: number, b: number, c: number, d: number) => {
+      if (flip) {
+        indices.push(a, d, c, a, c, b);
+      } else {
+        indices.push(a, b, c, a, c, d);
+      }
+    };
+
+    // Smooth-shaded vertical profile strip (shares vertices across the 5 profile levels
+    // so the K-55 cloth nose rolls smoothly under overhead lighting!)
+    const addSmoothProfileStrip = (
+      colA: ReadonlyArray<[number, number, number]>,
+      colB: ReadonlyArray<[number, number, number]>
+    ) => {
+      const rowIdx: Array<[number, number]> = [];
+      for (let k = 0; k < profileLevels.length; k++) {
+        rowIdx.push([addVertex(colA[k]), addVertex(colB[k])]);
+      }
+      for (let k = 0; k < profileLevels.length - 1; k++) {
+        emitQuadIndices(
+          rowIdx[k][0],
+          rowIdx[k + 1][0],
+          rowIdx[k + 1][1],
+          rowIdx[k][1]
+        );
+      }
+    };
+
+    const addFlatQuad = (
+      pa: [number, number, number],
+      pb: [number, number, number],
+      pc: [number, number, number],
+      pd: [number, number, number]
+    ) => {
+      emitQuadIndices(addVertex(pa), addVertex(pb), addVertex(pc), addVertex(pd));
+    };
+
+    // 1. Smooth front K-55 cushion nose
+    addSmoothProfileStrip(leftFrontPts, rightFrontPts);
+    // 2. Smooth left mitered pocket jaw
+    addSmoothProfileStrip(leftBackPts, leftFrontPts);
+    // 3. Smooth right mitered pocket jaw
+    addSmoothProfileStrip(rightFrontPts, rightBackPts);
+    // 4. Flat top cloth cap
+    const topIdx = profileLevels.length - 1;
+    addFlatQuad(
+      leftFrontPts[topIdx],
+      leftBackPts[topIdx],
+      rightBackPts[topIdx],
+      rightFrontPts[topIdx]
+    );
+    // 5. Back vertical face (tucked against mahogany rail)
+    addFlatQuad(
+      rightBackPts[0],
+      rightBackPts[topIdx],
+      leftBackPts[topIdx],
+      leftBackPts[0]
+    );
 
     const geo = track(new THREE.BufferGeometry());
     geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
     geo.computeVertexNormals();
 
     const mesh = new THREE.Mesh(geo, cushionClothMat);
@@ -407,11 +442,9 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
     group.add(mesh);
   };
 
-  // Suppress unused warning on jawFacingMat while keeping uniform tournament cloth look
   void jawFacingMat;
 
   // 4 Long-Rail Monolithic Cushions (flush from corner casting lip to side casting lip)
-  // Top-Left (-Z, x < 0)
   addMonolithicCushion(
     [-halfL + dC, -halfW],
     [-halfS, -halfW],
@@ -419,7 +452,6 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
     [-pAx, -railInnerZ],
     [0, 1]
   );
-  // Top-Right (-Z, x > 0)
   addMonolithicCushion(
     [halfS, -halfW],
     [halfL - dC, -halfW],
@@ -427,7 +459,6 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
     [sChord, -railInnerZ],
     [0, 1]
   );
-  // Bottom-Left (+Z, x < 0)
   addMonolithicCushion(
     [-halfS, halfW],
     [-halfL + dC, halfW],
@@ -435,7 +466,6 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
     [-sChord, railInnerZ],
     [0, -1]
   );
-  // Bottom-Right (+Z, x > 0)
   addMonolithicCushion(
     [halfL - dC, halfW],
     [halfS, halfW],
@@ -445,7 +475,6 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
   );
 
   // 2 Short-Rail Monolithic Cushions (Head Rail -X & Foot Rail +X)
-  // Left Head Rail (-X)
   addMonolithicCushion(
     [-halfL, halfW - dC],
     [-halfL, -halfW + dC],
@@ -453,7 +482,6 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
     [-railInnerX, pBy],
     [1, 0]
   );
-  // Right Foot Rail (+X)
   addMonolithicCushion(
     [halfL, -halfW + dC],
     [halfL, halfW - dC],
@@ -463,9 +491,9 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
   );
 
   // =========================================================================
-  // 3. GLOSSY MAHOGANY TOP RAILS (Smooth ergonomic bevel, flush with castings!)
+  // 3. GLOSSY MAHOGANY TOP RAILS (100% collinear & flush with castings!)
   // =========================================================================
-  const railBevel = 0.006;
+  const railBevel = 0.0022; // Crisp 2.2 mm precision tournament chamfer
   const railExtrudeDepth = railThickness - railBevel * 2;
   const railBaseY = railTopY - railThickness + railBevel;
 
@@ -476,7 +504,8 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
     z2: number,
     isHorizontal: boolean
   ) => {
-    const len = isHorizontal ? Math.abs(x2 - x1) : Math.abs(z2 - z1);
+    // Subtract railBevel * 2 from BOTH length and width so bevelSize expands to exact [x1..x2]
+    const len = (isHorizontal ? Math.abs(x2 - x1) : Math.abs(z2 - z1)) - railBevel * 2;
     const w = railWidth - railBevel * 2;
     const shape = new THREE.Shape();
     shape.moveTo(-len / 2, -w / 2);
@@ -491,7 +520,7 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
         bevelEnabled: true,
         bevelThickness: railBevel,
         bevelSize: railBevel,
-        bevelSegments: 4,
+        bevelSegments: 3,
       })
     );
     const mesh = new THREE.Mesh(geo, mahoganyRailMat);
@@ -507,13 +536,11 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
   const longStart = outerX - cornerCastingSpan;
   const shortStart = outerZ - cornerCastingSpan;
 
-  // 4 Long mahogany rail sections (flush against corner & side castings)
   addMahoganyRail(-longStart, -longRailCenterZ, -sideCastingHalfSpan, -longRailCenterZ, true);
   addMahoganyRail(sideCastingHalfSpan, -longRailCenterZ, longStart, -longRailCenterZ, true);
   addMahoganyRail(-longStart, longRailCenterZ, -sideCastingHalfSpan, longRailCenterZ, true);
   addMahoganyRail(sideCastingHalfSpan, longRailCenterZ, longStart, longRailCenterZ, true);
 
-  // 2 Short mahogany rail sections (flush against corner castings)
   addMahoganyRail(-shortRailCenterX, -shortStart, -shortRailCenterX, shortStart, false);
   addMahoganyRail(shortRailCenterX, -shortStart, shortRailCenterX, shortStart, false);
 
@@ -545,32 +572,40 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
     }
   }
 
-  // Authentic flush "BRUNSWICK GOLD CROWN" nameplate on head rail & foot apron
   const plaqueGeo = track(new THREE.BoxGeometry(0.030, 0.0016, 0.136));
   const headPlaque = new THREE.Mesh(plaqueGeo, plaqueMat);
   headPlaque.position.set(-railInnerX - railWidth * 0.72, railTopY + 0.0007, 0);
   group.add(headPlaque);
 
-  const apronInset = 0.068;
-  const apronPlaqueGeo = track(new THREE.BoxGeometry(0.004, 0.038, 0.165));
+  const apronInset = 0.022;
+  const apronPlaqueGeo = track(new THREE.BoxGeometry(0.004, 0.036, 0.165));
   const footApronPlaque = new THREE.Mesh(apronPlaqueGeo, plaqueMat);
-  footApronPlaque.position.set(outerX - apronInset + 0.002, -0.095, 0);
+  footApronPlaque.position.set(outerX - apronInset + 0.004, -0.085, 0);
   group.add(footApronPlaque);
 
   // =========================================================================
-  // 5. FLUSH MITERED BRUNSWICK CORNER & SIDE CASTINGS + 3D WOVEN DROP POCKETS
+  // 5. EXACT FLUSH GUNMETAL CASTINGS + MOLDED FLUTED POCKET BOOTS & WOVEN NETS
   // =========================================================================
-  const pAy = railInnerZ;
-  const pBx = railInnerX;
-  const angleA = Math.atan2(pAy - cy, pAx - cx);
-  const angleB = Math.atan2(pBy - cy, pBx - cx);
+  // Offset concave pocket cutout radius by +railBevel so bevelSize shrinks it back to exact cHoleR/sHoleR,
+  // and keep straight inner edges strictly at railInner + railBevel (0.00 mm step against mahogany rails!)
+  const cShapeR = cHoleR + railBevel;
+  const cDeltaShape = cDelta + railBevel;
+  const cChordShape = Math.sqrt(
+    Math.max(0.0001, cShapeR * cShapeR - cDeltaShape * cDeltaShape)
+  );
+  const pAxShape = cx - cChordShape;
+  const pAyShape = railInnerZ + railBevel;
+  const pBxShape = railInnerX + railBevel;
+  const pByShape = cy - cChordShape;
+  const angleAShape = Math.atan2(pAyShape - cy, pAxShape - cx);
+  const angleBShape = Math.atan2(pByShape - cy, pBxShape - cx);
 
   const cornerCastingShape = new THREE.Shape();
-  cornerCastingShape.moveTo(outerX - cornerCastingSpan, railInnerZ + railBevel);
-  cornerCastingShape.lineTo(pAx, pAy);
-  cornerCastingShape.absarc(cx, cy, cHoleR, angleA, angleB, true);
-  cornerCastingShape.lineTo(railInnerX + railBevel, outerZ - cornerCastingSpan);
-  cornerCastingShape.lineTo(outerX - railBevel, outerZ - cornerCastingSpan);
+  cornerCastingShape.moveTo(outerX - cornerCastingSpan + railBevel, railInnerZ + railBevel);
+  cornerCastingShape.lineTo(pAxShape, pAyShape);
+  cornerCastingShape.absarc(cx, cy, cShapeR, angleAShape, angleBShape, true);
+  cornerCastingShape.lineTo(railInnerX + railBevel, outerZ - cornerCastingSpan + railBevel);
+  cornerCastingShape.lineTo(outerX - railBevel, outerZ - cornerCastingSpan + railBevel);
   cornerCastingShape.lineTo(outerX - railBevel, outerZ - outerCornerR);
   cornerCastingShape.absarc(
     outerX - outerCornerR,
@@ -580,68 +615,138 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
     Math.PI / 2,
     false
   );
-  cornerCastingShape.lineTo(outerX - cornerCastingSpan, outerZ - railBevel);
+  cornerCastingShape.lineTo(outerX - cornerCastingSpan + railBevel, outerZ - railBevel);
   cornerCastingShape.closePath();
 
   const cornerCastingGeo = track(
     new THREE.ExtrudeGeometry(cornerCastingShape, {
-      depth: railExtrudeDepth + 0.0005,
+      depth: railExtrudeDepth,
       bevelEnabled: true,
       bevelThickness: railBevel,
       bevelSize: railBevel,
-      bevelSegments: 4,
-      curveSegments: 36,
+      bevelSegments: 3,
+      curveSegments: 48,
     })
   );
 
-  const angleSL = Math.atan2(railInnerZ - sy, -sChord);
-  const angleSR = Math.atan2(railInnerZ - sy, sChord);
+  const sShapeR = sHoleR + railBevel;
+  const sDeltaShape = sDelta + railBevel;
+  const sChordShape = Math.sqrt(
+    Math.max(0.0001, sShapeR * sShapeR - sDeltaShape * sDeltaShape)
+  );
+  const angleSLShape = Math.atan2(sDeltaShape, -sChordShape);
+  const angleSRShape = Math.atan2(sDeltaShape, sChordShape);
 
   const sideCastingShape = new THREE.Shape();
-  sideCastingShape.moveTo(-sideCastingHalfSpan, railInnerZ + railBevel);
-  sideCastingShape.lineTo(-sChord, railInnerZ);
-  sideCastingShape.absarc(0, sy, sHoleR, angleSL, angleSR, true);
-  sideCastingShape.lineTo(sideCastingHalfSpan, railInnerZ + railBevel);
-  sideCastingShape.lineTo(sideCastingHalfSpan, outerZ - railBevel);
-  sideCastingShape.lineTo(-sideCastingHalfSpan, outerZ - railBevel);
+  sideCastingShape.moveTo(-sideCastingHalfSpan + railBevel, railInnerZ + railBevel);
+  sideCastingShape.lineTo(-sChordShape, railInnerZ + railBevel);
+  sideCastingShape.absarc(0, sy, sShapeR, angleSLShape, angleSRShape, true);
+  sideCastingShape.lineTo(sideCastingHalfSpan - railBevel, railInnerZ + railBevel);
+  sideCastingShape.lineTo(sideCastingHalfSpan - railBevel, outerZ - railBevel);
+  sideCastingShape.lineTo(-sideCastingHalfSpan + railBevel, outerZ - railBevel);
   sideCastingShape.closePath();
 
   const sideCastingGeo = track(
     new THREE.ExtrudeGeometry(sideCastingShape, {
-      depth: railExtrudeDepth + 0.0005,
+      depth: railExtrudeDepth,
       bevelEnabled: true,
       bevelThickness: railBevel,
       bevelSize: railBevel,
-      bevelSegments: 4,
-      curveSegments: 36,
+      bevelSegments: 3,
+      curveSegments: 48,
     })
   );
 
-  // Place all 4 corner castings & 2 side castings + 3D woven drop-pocket nets & leather hoods
+  // Exact angular span between left and right cushion backs on the pocket drop circle
+  const cornerExactArc = 2 * Math.atan2(cChord + cDelta, cDelta - cChord);
+  const sideExactArc = 2 * Math.atan2(sChord, sDelta);
+
   for (const pocket of table.pockets) {
     const holeR = pocket.dropRadius * 1.01;
+    const ox = pocket.isCorner ? Math.sign(pocket.dropX) : 0;
+    const oz = Math.sign(pocket.dropZ);
+    const outTheta = Math.atan2(ox, oz);
+    const exactArc = pocket.isCorner ? cornerExactArc : sideExactArc;
 
-    // 5c. Sculpted 3D woven diamond-mesh drop-pocket net hanging cleanly beneath the slate
-    const netProfile = [
-      new THREE.Vector2(holeR * 0.99, -0.004),
-      new THREE.Vector2(holeR * 0.95, -0.042),
-      new THREE.Vector2(holeR * 0.85, -0.105),
-      new THREE.Vector2(holeR * 0.81, -0.165),
-      new THREE.Vector2(holeR * 0.66, -0.205),
-      new THREE.Vector2(holeR * 0.36, -0.222),
+    // 5a. Delicate 3 mm rounded Simonis cloth roll over the front slate pocket shelf edge
+    const frontArc = Math.max(0.08, Math.PI * 2 - exactArc);
+    const frontStart = outTheta + exactArc / 2;
+    const clothLipProfile = [
+      new THREE.Vector2(holeR + 0.0024, 0.00012),
+      new THREE.Vector2(holeR + 0.0008, -0.0004),
+      new THREE.Vector2(holeR - 0.0001, -0.0018),
+      new THREE.Vector2(holeR - 0.0003, -0.0034),
     ];
-    const netGeo = track(new THREE.LatheGeometry(netProfile, 32));
+    const clothLipGeo = track(
+      new THREE.LatheGeometry(clothLipProfile, 36, frontStart, frontArc)
+    );
+    const clothLipMesh = new THREE.Mesh(clothLipGeo, cushionClothMat);
+    clothLipMesh.position.set(pocket.dropX, 0, pocket.dropZ);
+    group.add(clothLipMesh);
+
+    // 5b. Thick-walled (3.2 mm) molded matte-black vertically fluted upper pocket liner
+    // Sits flush inside the casting cutout from cushion jaw to cushion jaw (ZERO protrusion!)
+    const upperBootProfile = [
+      new THREE.Vector2(holeR - 0.0002, -0.006),
+      new THREE.Vector2(holeR - 0.0002, railTopY - 0.0014),
+      new THREE.Vector2(holeR - 0.001, railTopY - 0.0004),
+      new THREE.Vector2(holeR - 0.0024, railTopY - 0.0004),
+      new THREE.Vector2(holeR - 0.0032, railTopY - 0.0016),
+      new THREE.Vector2(holeR - 0.0032, -0.006),
+    ];
+    const upperBootGeo = track(
+      new THREE.LatheGeometry(upperBootProfile, 48, outTheta - exactArc / 2, exactArc)
+    );
+    const upperBootMesh = new THREE.Mesh(upperBootGeo, pocketLeatherMat);
+    upperBootMesh.position.set(pocket.dropX, 0, pocket.dropZ);
+    group.add(upperBootMesh);
+
+    // 5c. Full 360° molded fluted rubber/leather throat lining the slate cutout (-3 mm down to -34 mm)
+    const throatProfile = [
+      new THREE.Vector2(holeR - 0.0003, -0.0032),
+      new THREE.Vector2(holeR - 0.0031, -0.0065),
+      new THREE.Vector2(holeR * 0.95, -0.022),
+      new THREE.Vector2(holeR * 0.92, -0.034),
+    ];
+    const throatGeo = track(new THREE.LatheGeometry(throatProfile, 48));
+    const throatMesh = new THREE.Mesh(throatGeo, pocketLeatherMat);
+    throatMesh.position.set(pocket.dropX, 0, pocket.dropZ);
+    group.add(throatMesh);
+
+    // 5d. Lower sculpted 3D braided diamond-cord drop-pocket basket (-33 mm down to -215 mm)
+    const netProfile = [
+      new THREE.Vector2(holeR * 0.92, -0.033),
+      new THREE.Vector2(holeR * 0.88, -0.088),
+      new THREE.Vector2(holeR * 0.82, -0.152),
+      new THREE.Vector2(holeR * 0.67, -0.198),
+      new THREE.Vector2(holeR * 0.36, -0.215),
+    ];
+    const netGeo = track(new THREE.LatheGeometry(netProfile, 36));
     const netMesh = new THREE.Mesh(netGeo, pocketNetMat);
     netMesh.position.set(pocket.dropX, 0, pocket.dropZ);
     group.add(netMesh);
 
-    // Braided cord structural rings around top, waist & lower net basket
+    // Deep pitch-dark inner shadow core recessed 3.5 mm inside the braided net so looking down
+    // into the pocket gives rich 3D cord relief fading into shadow (NEVER transparent floor/cloth!)
+    const shadowCoreProfile = [
+      new THREE.Vector2(holeR * 0.885, -0.035),
+      new THREE.Vector2(holeR * 0.84, -0.092),
+      new THREE.Vector2(holeR * 0.78, -0.155),
+      new THREE.Vector2(holeR * 0.63, -0.196),
+      new THREE.Vector2(0.0, -0.212),
+    ];
+    const shadowCoreGeo = track(new THREE.LatheGeometry(shadowCoreProfile, 28));
+    const shadowCoreMesh = new THREE.Mesh(shadowCoreGeo, pocketShadowCoreMat);
+    shadowCoreMesh.position.set(pocket.dropX, 0, pocket.dropZ);
+    group.add(shadowCoreMesh);
+
+    // Stitched leather collar & braided cord rings around the drop-pocket net basket
     for (const [ry, rr, tubeR] of [
-      [-0.036, holeR * 0.955, 0.0032],
-      [-0.105, holeR * 0.855, 0.0024],
-      [-0.195, holeR * 0.70, 0.003],
+      [-0.034, holeR * 0.922, 0.0028],
+      [-0.112, holeR * 0.855, 0.0020],
+      [-0.188, holeR * 0.71, 0.0026],
     ] as const) {
-      const cordRingGeo = track(new THREE.TorusGeometry(rr, tubeR, 8, 28));
+      const cordRingGeo = track(new THREE.TorusGeometry(rr, tubeR, 8, 32));
       const cordRing = new THREE.Mesh(cordRingGeo, pocketCordMat);
       cordRing.rotation.x = Math.PI / 2;
       cordRing.position.set(pocket.dropX, ry, pocket.dropZ);
@@ -650,45 +755,21 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
 
     // Pebbled-leather drop-pocket bottom cup closing the lower basket
     const cupGeo = track(
-      new THREE.SphereGeometry(holeR * 0.69, 24, 10, 0, Math.PI * 2, Math.PI * 0.54, Math.PI * 0.46)
-    );
-    const cupMesh = new THREE.Mesh(cupGeo, pocketLeatherMat);
-    cupMesh.position.set(pocket.dropX, -0.184, pocket.dropZ);
-    group.add(cupMesh);
-
-    // Textured pebbled-leather pocket liner lip cleanly recessed inside the outer metal casting
-    const ox = pocket.isCorner ? Math.sign(pocket.dropX) : 0;
-    const oz = Math.sign(pocket.dropZ);
-    const outTheta = Math.atan2(ox, oz);
-    const arcLen = pocket.isCorner ? Math.PI * 1.15 : Math.PI * 1.05;
-    const partialLipGeo = track(
-      new THREE.CylinderGeometry(
-        holeR - 0.001,
-        holeR - 0.001,
-        railTopY + 0.001,
-        36,
-        1,
-        true,
-        outTheta - arcLen / 2,
-        arcLen
+      new THREE.SphereGeometry(
+        holeR * 0.70,
+        24,
+        10,
+        0,
+        Math.PI * 2,
+        Math.PI * 0.55,
+        Math.PI * 0.45
       )
     );
-    const partialLip = new THREE.Mesh(partialLipGeo, pocketLeatherMat);
-    partialLip.position.set(pocket.dropX, (railTopY + 0.001) / 2 - 0.002, pocket.dropZ);
-    group.add(partialLip);
+    const cupMesh = new THREE.Mesh(cupGeo, pocketLeatherMat);
+    cupMesh.position.set(pocket.dropX, -0.182, pocket.dropZ);
+    group.add(cupMesh);
 
-    // Rolled pebbled-leather pocket hood rim along the upper outer lip of the pocket mouth
-    const hoodCollarGeo = track(
-      new THREE.TorusGeometry(holeR - 0.0012, 0.0038, 10, 32, arcLen)
-    );
-    const hoodCollar = new THREE.Mesh(hoodCollarGeo, pocketLeatherMat);
-    hoodCollar.rotation.x = Math.PI / 2;
-    // CylinderGeometry theta=0 is +Z, TorusGeometry phi=0 is +X -> exact arc match via rotation.z
-    hoodCollar.rotation.z = Math.PI / 2 - outTheta - arcLen / 2;
-    hoodCollar.position.set(pocket.dropX, railTopY - 0.0012, pocket.dropZ);
-    group.add(hoodCollar);
-
-    // Mount the exact flush Brunswick brushed-nickel casting (zero floating/protruding plates!)
+    // Mount the exact flush satin-gunmetal casting
     if (pocket.isCorner) {
       const sx = Math.sign(pocket.dropX);
       const sz = Math.sign(pocket.dropZ);
@@ -708,8 +789,8 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
       group.add(castMesh);
     }
 
-    // Delicate hairline target indicator ring recessed inside the active target pocket
-    const ringGeo = track(new THREE.RingGeometry(holeR * 0.89, holeR * 0.96, 36));
+    // Delicate hairline target indicator ring recessed deep inside the active target pocket
+    const ringGeo = track(new THREE.RingGeometry(holeR * 0.87, holeR * 0.93, 48));
     const ringMat = track(
       new THREE.MeshBasicMaterial({
         color: '#38bdf8',
@@ -720,7 +801,7 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
     );
     const ringMesh = new THREE.Mesh(ringGeo, ringMat);
     ringMesh.rotation.x = -Math.PI / 2;
-    ringMesh.position.set(pocket.dropX, -0.006, pocket.dropZ);
+    ringMesh.position.set(pocket.dropX, -0.014, pocket.dropZ);
     group.add(ringMesh);
     pocketHighlightRings.set(pocket.id, ringMesh);
 
@@ -736,14 +817,16 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
     pocketClickMeshes.push({ pocketId: pocket.id, mesh: hitMesh });
   }
 
-  // Ensure mirrored corner/side castings render both faces cleanly without inverted normals
   brushedNickelMat.side = THREE.DoubleSide;
 
   // =========================================================================
-  // 6. SLEEK RECESSED ROUNDED CABINET APRON & SCULPTED TAPERED PEDESTALS
+  // 6. SLEEK ROUNDED CABINET APRON WITH CARVED POCKET WELL CUTOUTS & PEDESTALS
   // =========================================================================
-  // Recessed cleanly inside the pocket drop circles so all 6 woven pocket nets hang visibly!
-  const makeRoundedRectShape = (halfX: number, halfY: number, r: number): THREE.Shape => {
+  const makeRoundedRectWithPocketHoles = (
+    halfX: number,
+    halfY: number,
+    r: number
+  ): THREE.Shape => {
     const s = new THREE.Shape();
     s.moveTo(-halfX + r, -halfY);
     s.lineTo(halfX - r, -halfY);
@@ -755,59 +838,59 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
     s.lineTo(-halfX, -halfY + r);
     s.absarc(-halfX + r, -halfY + r, r, Math.PI, (3 * Math.PI) / 2, false);
     s.closePath();
+    // Punch all 6 pocket wells cleanly through the under-table cabinet layers!
+    addPocketCutoutHoles(s, 1.06);
     return s;
   };
 
   const apronHalfL = outerX - apronInset;
   const apronHalfW = outerZ - apronInset;
-  const apronH = 0.135;
+  const apronH = 0.115;
   const apronCornerR = 0.048;
 
   const apronGeo = track(
-    new THREE.ExtrudeGeometry(makeRoundedRectShape(apronHalfL, apronHalfW, apronCornerR), {
-      depth: apronH,
-      bevelEnabled: true,
-      bevelThickness: 0.004,
-      bevelSize: 0.004,
-      bevelSegments: 2,
-      curveSegments: 24,
-    })
+    new THREE.ExtrudeGeometry(
+      makeRoundedRectWithPocketHoles(apronHalfL, apronHalfW, apronCornerR),
+      {
+        depth: apronH,
+        bevelEnabled: false,
+        curveSegments: 36,
+      }
+    )
   );
-  const apronMesh = new THREE.Mesh(apronGeo, cabinetWoodMat);
+  const apronMesh = new THREE.Mesh(apronGeo, [darkTrimMat, cabinetWoodMat]);
   apronMesh.rotation.x = -Math.PI / 2;
   apronMesh.position.set(0, -0.028 - apronH, 0);
   group.add(apronMesh);
 
-  // Slim brushed-nickel Gold Crown lower apron molding (follows rounded apron contour)
   const trimBandGeo = track(
     new THREE.ExtrudeGeometry(
-      makeRoundedRectShape(apronHalfL + 0.006, apronHalfW + 0.006, apronCornerR + 0.004),
+      makeRoundedRectWithPocketHoles(apronHalfL + 0.004, apronHalfW + 0.004, apronCornerR + 0.003),
       {
-        depth: 0.013,
+        depth: 0.012,
         bevelEnabled: false,
-        curveSegments: 24,
+        curveSegments: 36,
       }
     )
   );
   const trimBand = new THREE.Mesh(trimBandGeo, brushedNickelMat);
   trimBand.rotation.x = -Math.PI / 2;
-  trimBand.position.set(0, -0.028 - apronH + 0.014, 0);
+  trimBand.position.set(0, -0.028 - apronH + 0.012, 0);
   group.add(trimBand);
 
-  // Sleek dark shadow reveal directly beneath the mahogany rails
   const shadowRevealGeo = track(
     new THREE.ExtrudeGeometry(
-      makeRoundedRectShape(apronHalfL + 0.005, apronHalfW + 0.005, apronCornerR + 0.003),
+      makeRoundedRectWithPocketHoles(apronHalfL + 0.003, apronHalfW + 0.003, apronCornerR + 0.002),
       {
         depth: 0.012,
         bevelEnabled: false,
-        curveSegments: 24,
+        curveSegments: 36,
       }
     )
   );
   const shadowReveal = new THREE.Mesh(shadowRevealGeo, darkTrimMat);
   shadowReveal.rotation.x = -Math.PI / 2;
-  shadowReveal.position.set(0, -0.032, 0);
+  shadowReveal.position.set(0, -0.034, 0);
   group.add(shadowReveal);
 
   // Sculpted Dual Tapered Brunswick Gold Crown Pedestal Legs + Twin Slim Stretchers

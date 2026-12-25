@@ -324,8 +324,8 @@ export function createContactShadowTexture(): THREE.CanvasTexture {
 }
 
 /**
- * Generates a tileable braided diamond-mesh drop-pocket net texture (diffuse + crisp alpha cutout)
- * with realistic woven charcoal-black nylon cords and knotted intersections.
+ * Generates a fine, tight braided diamond-lattice drop-pocket net texture (diffuse + alpha)
+ * for the lower drop-pocket basket hanging underneath the slate bed.
  */
 export function createPocketNetTextures(): {
   map: THREE.CanvasTexture;
@@ -342,14 +342,14 @@ export function createPocketNetTextures(): {
   alphaCanvas.height = size;
   const aCtx = alphaCanvas.getContext('2d')!;
 
-  dCtx.fillStyle = '#181a20';
+  dCtx.fillStyle = '#101217';
   dCtx.fillRect(0, 0, size, size);
 
   aCtx.fillStyle = '#000000';
   aCtx.fillRect(0, 0, size, size);
 
-  // Tileable 4x4 diamond cord grid
-  const cells = 4;
+  // Fine tileable 6x6 braided cord grid
+  const cells = 6;
   const step = size / cells;
 
   const drawCordLine = (
@@ -372,18 +372,15 @@ export function createPocketNetTextures(): {
 
   for (let i = -cells; i <= cells * 2; i++) {
     const offset = i * step;
-    // Alpha strands (thick crisp braided cord)
-    drawCordLine(aCtx, offset, 0, offset + size, size, '#ffffff', 9.5);
-    drawCordLine(aCtx, offset, size, offset + size, 0, '#ffffff', 9.5);
+    drawCordLine(aCtx, offset, 0, offset + size, size, '#ffffff', 6.8);
+    drawCordLine(aCtx, offset, size, offset + size, 0, '#ffffff', 6.8);
 
-    // Diffuse outer cord shadow + highlighted inner braided twist
-    drawCordLine(dCtx, offset, 0, offset + size, size, '#12141a', 10.5);
-    drawCordLine(dCtx, offset, 0, offset + size, size, '#323744', 4.6);
-    drawCordLine(dCtx, offset, size, offset + size, 0, '#12141a', 10.5);
-    drawCordLine(dCtx, offset, size, offset + size, 0, '#2a2f3b', 4.6);
+    drawCordLine(dCtx, offset, 0, offset + size, size, '#151820', 7.4);
+    drawCordLine(dCtx, offset, 0, offset + size, size, '#464e5e', 3.4);
+    drawCordLine(dCtx, offset, size, offset + size, 0, '#151820', 7.4);
+    drawCordLine(dCtx, offset, size, offset + size, 0, '#3c4352', 3.4);
   }
 
-  // Subtle woven knots at every diamond intersection
   for (let gy = 0; gy <= cells * 2; gy++) {
     for (let gx = 0; gx <= cells * 2; gx++) {
       if ((gx + gy) % 2 !== 0) continue;
@@ -391,12 +388,12 @@ export function createPocketNetTextures(): {
       const ky = (gy * step) / 2;
       aCtx.fillStyle = '#ffffff';
       aCtx.beginPath();
-      aCtx.arc(kx, ky, 6.2, 0, Math.PI * 2);
+      aCtx.arc(kx, ky, 4.4, 0, Math.PI * 2);
       aCtx.fill();
 
-      dCtx.fillStyle = '#3b4150';
+      dCtx.fillStyle = '#525b6e';
       dCtx.beginPath();
-      dCtx.arc(kx, ky, 5.2, 0, Math.PI * 2);
+      dCtx.arc(kx, ky, 3.5, 0, Math.PI * 2);
       dCtx.fill();
     }
   }
@@ -404,21 +401,22 @@ export function createPocketNetTextures(): {
   const map = new THREE.CanvasTexture(diffCanvas);
   map.wrapS = THREE.RepeatWrapping;
   map.wrapT = THREE.RepeatWrapping;
-  map.repeat.set(3.5, 2.2);
+  map.repeat.set(4.5, 2.0);
   map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
+  map.anisotropy = 8;
 
   const alphaMap = new THREE.CanvasTexture(alphaCanvas);
   alphaMap.wrapS = THREE.RepeatWrapping;
   alphaMap.wrapT = THREE.RepeatWrapping;
-  alphaMap.repeat.set(3.5, 2.2);
-  alphaMap.anisotropy = 4;
+  alphaMap.repeat.set(4.5, 2.0);
+  alphaMap.anisotropy = 8;
 
   return { map, alphaMap };
 }
 
 /**
- * Generates subtle pebbled dark leather diffuse + bump textures for pocket liners & hoods.
+ * Generates authentic molded matte-black tournament pocket boot textures (subtle vertical
+ * shock-absorbing fluting + fine pebbled rubber/leather grain + vertical depth occlusion).
  */
 export function createPebbledLeatherTexture(): {
   map: THREE.CanvasTexture;
@@ -435,28 +433,45 @@ export function createPebbledLeatherTexture(): {
   bCanvas.height = size;
   const bCtx = bCanvas.getContext('2d')!;
 
-  dCtx.fillStyle = '#15161a';
+  // Smooth vertical ambient-occlusion gradient (top of pocket liner slightly lighter, deep throat pitch-dark)
+  const vGrad = dCtx.createLinearGradient(0, 0, 0, size);
+  vGrad.addColorStop(0, '#1e2128');
+  vGrad.addColorStop(0.45, '#13151a');
+  vGrad.addColorStop(1, '#07080b');
+  dCtx.fillStyle = vGrad;
   dCtx.fillRect(0, 0, size, size);
-  bCtx.fillStyle = '#707070';
+
+  bCtx.fillStyle = '#808080';
   bCtx.fillRect(0, 0, size, size);
 
+  // Subtle vertical shock-absorbing ribs (32 fine flutes around circumference)
+  const flutes = 32;
+  for (let x = 0; x < size; x++) {
+    const wave = Math.cos((x / size) * Math.PI * 2 * flutes);
+    const ribAlpha = wave > 0 ? wave * 0.08 : wave * 0.12;
+    if (ribAlpha > 0) {
+      dCtx.fillStyle = `rgba(210, 220, 235, ${ribAlpha.toFixed(3)})`;
+    } else {
+      dCtx.fillStyle = `rgba(0, 0, 0, ${Math.abs(ribAlpha).toFixed(3)})`;
+    }
+    dCtx.fillRect(x, 0, 1, size);
+
+    const bVal = Math.round(128 + wave * 34);
+    bCtx.fillStyle = `rgb(${bVal}, ${bVal}, ${bVal})`;
+    bCtx.fillRect(x, 0, 1, size);
+  }
+
+  // Fine micro-pebbled leather/rubber grain overlay
   let seed = 4321;
-  for (let i = 0; i < 1600; i++) {
+  for (let i = 0; i < 1800; i++) {
     seed = (seed * 16807) % 2147483647;
-    const x = (seed % size);
+    const x = seed % size;
     seed = (seed * 16807) % 2147483647;
-    const y = (seed % size);
+    const y = seed % size;
     seed = (seed * 16807) % 2147483647;
-    const r = 1.6 + (seed % 26) / 10;
-    const shade = 22 + (seed % 18);
-
-    dCtx.fillStyle = `rgb(${shade}, ${shade + 1}, ${shade + 3})`;
-    dCtx.beginPath();
-    dCtx.arc(x, y, r, 0, Math.PI * 2);
-    dCtx.fill();
-
-    const bShade = 135 + (seed % 70);
-    bCtx.fillStyle = `rgb(${bShade}, ${bShade}, ${bShade})`;
+    const r = 1.0 + (seed % 16) / 10;
+    const bShade = 115 + (seed % 45);
+    bCtx.fillStyle = `rgba(${bShade}, ${bShade}, ${bShade}, 0.45)`;
     bCtx.beginPath();
     bCtx.arc(x, y, r, 0, Math.PI * 2);
     bCtx.fill();
@@ -464,15 +479,16 @@ export function createPebbledLeatherTexture(): {
 
   const map = new THREE.CanvasTexture(dCanvas);
   map.wrapS = THREE.RepeatWrapping;
-  map.wrapT = THREE.RepeatWrapping;
-  map.repeat.set(3, 2);
+  map.wrapT = THREE.ClampToEdgeWrapping;
   map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
 
   const bumpMap = new THREE.CanvasTexture(bCanvas);
   bumpMap.wrapS = THREE.RepeatWrapping;
   bumpMap.wrapT = THREE.RepeatWrapping;
-  bumpMap.repeat.set(3, 2);
+  bumpMap.anisotropy = 8;
 
   return { map, bumpMap };
 }
+
 

@@ -81,14 +81,20 @@ export function saveProfile(profile: PlayerProfile): void {
 export function loadTablePrefs(): TablePreferences {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.tablePrefs);
-    if (!raw) return { tableSize: '7ft', pocketDifficulty: 'standard' };
+    if (!raw) return { tableSize: '7ft', pocketDifficulty: 'brunswick' };
     const parsed = JSON.parse(raw);
+    const pd: PocketDifficulty =
+      parsed.pocketDifficulty === 'tight'
+        ? 'tight'
+        : parsed.pocketDifficulty === 'standard'
+          ? 'standard'
+          : 'brunswick';
     return {
       tableSize: parsed.tableSize === '9ft' ? '9ft' : '7ft',
-      pocketDifficulty: parsed.pocketDifficulty === 'tight' ? 'tight' : 'standard',
+      pocketDifficulty: pd,
     };
   } catch {
-    return { tableSize: '7ft', pocketDifficulty: 'standard' };
+    return { tableSize: '7ft', pocketDifficulty: 'brunswick' };
   }
 }
 
@@ -203,9 +209,11 @@ export function decodeShotFromHash(): {
     while (b64.length % 4) b64 += '=';
     const data = JSON.parse(atob(b64)) as SharedShotPayload;
     if (!Array.isArray(data.b) || data.b.length < 2) return null;
+    const pd: PocketDifficulty =
+      data.p === 'tight' ? 'tight' : data.p === 'standard' ? 'standard' : 'brunswick';
     return {
       tableSize: data.t === '9ft' ? '9ft' : '7ft',
-      pocketDifficulty: data.p === 'tight' ? 'tight' : 'standard',
+      pocketDifficulty: pd,
       targetPocketId: data.k,
       balls: data.b.map(([id, nx, nz]) => ({ id, nx, nz })),
     };

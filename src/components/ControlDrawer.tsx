@@ -377,27 +377,38 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                 <label className="text-xs font-semibold text-slate-300">
                   Taschen-Enge (Pocket Cut)
                 </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {(['standard', 'tight'] as PocketDifficulty[]).map((p) => (
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(['standard', 'brunswick', 'tight'] as PocketDifficulty[]).map((p) => (
                     <button
                       key={p}
                       type="button"
                       onClick={() => onChangePocketDifficulty(p)}
-                      className={`p-3 rounded-xl border text-left transition ${
+                      className={`p-2.5 rounded-xl border text-left transition ${
                         pocketDifficulty === p
                           ? 'bg-sky-500/20 border-sky-400 text-white'
                           : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
                       }`}
                     >
                       <div className="text-xs font-bold">
-                        {p === 'standard' ? 'Standard (4,75″)' : 'Turnier / Tight (4,25″)'}
+                        {p === 'standard'
+                          ? '4,75″'
+                          : p === 'brunswick'
+                            ? '4,5″'
+                            : '4,25″'}
                       </div>
-                      <div className="text-[10px] opacity-80 mt-0.5">
-                        {POCKET_SPECS[p].label}
+                      <div className="text-[10px] opacity-80 mt-0.5 leading-tight">
+                        {p === 'standard'
+                          ? 'Lokal'
+                          : p === 'brunswick'
+                            ? 'Brunswick'
+                            : 'Pro-Cut'}
                       </div>
                     </button>
                   ))}
                 </div>
+                <p className="text-[10px] text-slate-400">
+                  {POCKET_SPECS[pocketDifficulty].label} · Kugel-Ø 57,15 mm
+                </p>
               </div>
 
               {/* Ball Placement Editor */}

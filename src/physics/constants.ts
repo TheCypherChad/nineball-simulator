@@ -1,5 +1,5 @@
 export type TableSize = '7ft' | '9ft';
-export type PocketDifficulty = 'standard' | 'tight';
+export type PocketDifficulty = 'standard' | 'brunswick' | 'tight';
 export type ShaftType = 'wood' | 'low-deflection';
 export type CameraMode = 'queue' | 'standing' | 'topdown' | 'pocket';
 export type TrainingMode = 'learn' | 'blind' | 'free';
@@ -58,15 +58,21 @@ export interface PocketSpec {
 export const POCKET_SPECS: Record<PocketDifficulty, PocketSpec> = {
   standard: {
     id: 'standard',
-    label: 'Lokal / Standard (4,75″)',
-    cornerMouth: 0.12065, // 4.75 in
-    sideMouth: 0.13335, // 5.25 in
+    label: 'Lokal / Großzügig (4,75″)',
+    cornerMouth: 0.12065, // 4.75 in (12.1 cm)
+    sideMouth: 0.13018, // 5.125 in (13.0 cm)
+  },
+  brunswick: {
+    id: 'brunswick',
+    label: 'Brunswick / WPA (4,5″)',
+    cornerMouth: 0.1143, // 4.50 in (11.4 cm = exakt 2,0 Kugeln)
+    sideMouth: 0.12383, // 4.875 in (12.4 cm)
   },
   tight: {
     id: 'tight',
-    label: 'Turnier / Tight (4,25″)',
-    cornerMouth: 0.10795, // 4.25 in
-    sideMouth: 0.12065, // 4.75 in
+    label: 'Pro-Cut / Tight (4,25″)',
+    cornerMouth: 0.10795, // 4.25 in (10.8 cm = 1,89 Kugeln)
+    sideMouth: 0.11748, // 4.625 in (11.7 cm)
   },
 };
 

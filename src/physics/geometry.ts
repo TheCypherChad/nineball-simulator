@@ -150,10 +150,13 @@ export function buildTableGeometry(
   addSideJaws(-1); // TM
   addSideJaws(1); // BM
 
-  const cornerDropOffset = 0.013;
-  const cornerDropRadius = cornerMouth * 0.54;
-  const sideDropOffset = 0.032;
-  const sideDropRadius = sideMouth * 0.49;
+  // Authentic Brunswick Gold Crown shelf depth & drop-hole radius:
+  // Corner hole (~10.4 cm on 4.5" table) sits recessed behind the 142° jaw throat;
+  // Side hole (~10.9 cm) sits deeper in the rail so it barely notches (~1 cm) into the slate.
+  const cornerDropOffset = 0.024;
+  const cornerDropRadius = cornerMouth * 0.455;
+  const sideDropOffset = 0.045;
+  const sideDropRadius = sideMouth * 0.44;
 
   const makeCornerPocket = (
     id: PocketId,
@@ -164,8 +167,8 @@ export function buildTableGeometry(
     id,
     label,
     isCorner: true,
-    aimX: sx * (halfL - dC * 0.24),
-    aimZ: sz * (halfW - dC * 0.24),
+    aimX: sx * (halfL - dC * 0.18),
+    aimZ: sz * (halfW - dC * 0.18),
     dropX: sx * (halfL + cornerDropOffset),
     dropZ: sz * (halfW + cornerDropOffset),
     dropRadius: cornerDropRadius,
@@ -182,7 +185,7 @@ export function buildTableGeometry(
     label,
     isCorner: false,
     aimX: 0,
-    aimZ: sz * (halfW + 0.01),
+    aimZ: sz * (halfW + 0.015),
     dropX: 0,
     dropZ: sz * (halfW + sideDropOffset),
     dropRadius: sideDropRadius,

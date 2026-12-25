@@ -188,6 +188,7 @@ export function App() {
   const manualPullbackRef = useRef(0); // 0 .. 0.28 m live pullback from PullStrokeControl
   const shotEventsRef = useRef<ShotEvents | null>(null);
   const sequenceTimerRef = useRef<number | null>(null);
+  const nextQuizShotRef = useRef<() => void>(() => {});
   const sequenceRef = useRef<{
     steps: DrillSequenceStep[] | null;
     index: number;
@@ -850,6 +851,21 @@ export function App() {
                     }
                   }, 1150);
                 }
+              } else if (seq.trainingMode === 'quiz') {
+                if (pottedTarget) {
+                  showToast('Clean pot! Loading next Quiz question...');
+                  clearSequenceTimer();
+                  sequenceTimerRef.current = window.setTimeout(() => {
+                    sequenceTimerRef.current = null;
+                    if (sequenceRef.current.trainingMode === 'quiz') {
+                      nextQuizShotRef.current();
+                    }
+                  }, 1350);
+                } else if (finishedEvents.cueScratched) {
+                  showToast('Scratch! Press R to retry or click Next Question →');
+                } else {
+                  showToast('Missed — press R to retry or click Next Question →');
+                }
               } else if (finishedEvents.cueScratched) {
                 showToast('Scratch! Cue ball pocketed — press R to reset.');
               } else if (pottedTarget && landedInZone) {
@@ -1247,6 +1263,8 @@ export function App() {
       'quiz'
     );
   }, [clearSequenceTimer, tableGeometry, orientAimTowardTarget]);
+
+  nextQuizShotRef.current = handleNextQuizShot;
 
   const handleQuizAnswer = useCallback(
     (guessedStage: SvbStageNumber) => {
@@ -2226,10 +2244,10 @@ export function App() {
 
       {/* BOTTOM CONTROL DOCK */}
       <div className="pointer-events-none absolute bottom-0 left-0 right-0 z-20 p-2.5 sm:p-4 flex flex-col items-center gap-2">
-        {/* STAGE QUIZ STRIP (Docked at bottom — 100% clear view of the entire 3D table & pockets!) */}
-        {trainingMode === 'quiz' && aimAnalysis && !editMode && !isSimulating && (
+        {/* STAGE QUIZ STRIP (Docked at bottom — stays visible even after pocketing the object ball!) */}
+        {trainingMode === 'quiz' && !editMode && !isSimulating && (
           <div className="pointer-events-auto w-full max-w-4xl">
-            {quizGuess === null ? (
+            {quizGuess === null && aimAnalysis ? (
               <div className="px-3 py-2 rounded-2xl bg-slate-950/90 border border-violet-400/45 backdrop-blur-xl shadow-2xl space-y-1.5">
                 <div className="flex items-center justify-between gap-2 text-[11px]">
                   <span className="font-bold text-violet-200">
@@ -2288,24 +2306,36 @@ export function App() {
             ) : (
               <div
                 className={`flex flex-wrap items-center justify-center gap-2 px-3.5 py-1.5 rounded-full border backdrop-blur-xl shadow-2xl ${
-                  quizGuess === aimAnalysis.svb.stage
+                  !aimAnalysis
                     ? 'bg-emerald-950/90 border-emerald-400/60 text-emerald-100'
-                    : 'bg-amber-950/90 border-amber-400/60 text-amber-100'
+                    : quizGuess === aimAnalysis.svb.stage
+                      ? 'bg-emerald-950/90 border-emerald-400/60 text-emerald-100'
+                      : 'bg-amber-950/90 border-amber-400/60 text-amber-100'
                 }`}
               >
-                <span className="text-xs font-extrabold">
-                  {quizGuess === aimAnalysis.svb.stage
-                    ? `✓ Correct! ${aimAnalysis.svb.compactCue}`
-                    : `✗ Picked: ${
-                        getStageLabelsForDirection(
-                          quizGuess,
-                          aimAnalysis.fraction.cutDirection
-                        ).compactLabel
-                      } → Correct: ${aimAnalysis.svb.compactCue}`}
-                </span>
-                <span className="text-[11px] opacity-80 font-mono">
-                  ({aimAnalysis.fraction.cutAngleDeg.toFixed(1)}°)
-                </span>
+                {aimAnalysis ? (
+                  <>
+                    <span className="text-xs font-extrabold">
+                      {quizGuess === aimAnalysis.svb.stage
+                        ? `✓ Correct! ${aimAnalysis.svb.compactCue}`
+                        : quizGuess !== null
+                          ? `✗ Picked: ${
+                              getStageLabelsForDirection(
+                                quizGuess,
+                                aimAnalysis.fraction.cutDirection
+                              ).compactLabel
+                            } → Correct: ${aimAnalysis.svb.compactCue}`
+                          : `Stage ${aimAnalysis.svb.stage}: ${aimAnalysis.svb.compactCue}`}
+                    </span>
+                    <span className="text-[11px] opacity-80 font-mono">
+                      ({aimAnalysis.fraction.cutAngleDeg.toFixed(1)}°)
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-xs font-extrabold">
+                    ✓ Ball potted! Ready for the next cut
+                  </span>
+                )}
                 <button
                   type="button"
                   onClick={handleNextQuizShot}

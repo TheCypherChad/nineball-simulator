@@ -1914,7 +1914,7 @@ export function App() {
               <div className="pointer-events-auto px-3.5 py-2.5 rounded-2xl bg-slate-950/90 border border-violet-400/45 backdrop-blur-xl shadow-2xl max-w-[94vw] sm:max-w-xl space-y-2">
                 <div className="flex items-center justify-between gap-3">
                   <div className="text-xs font-bold text-white">
-                    Stage Quiz: Which ferrule reference for this cut?
+                    Stage Quiz: Ferrule → Object Ball?
                   </div>
                   {quizStats.total > 0 && (
                     <span className="text-[11px] font-mono text-violet-300 shrink-0">
@@ -1942,20 +1942,20 @@ export function App() {
                               : 'bg-orange-500/10 hover:bg-orange-500/25 border-orange-400/40'
                         }`}
                       >
-                        <div
-                          className={`text-[10px] font-bold leading-tight ${
-                            m.targetZone === 'contact'
-                              ? 'text-cyan-300'
-                              : m.targetZone === 'cueball'
-                                ? 'text-pink-300'
-                                : 'text-orange-300'
-                          }`}
-                        >
-                          {dirLabels.targetLabel}
+                        <div className="text-[11px] font-extrabold text-white leading-tight">
+                          {dirLabels.compactLabel}
                         </div>
-                        <div className="flex items-baseline justify-between gap-1 mt-0.5">
-                          <span className="text-[11px] font-extrabold text-white">
-                            {dirLabels.ferruleLabel}
+                        <div className="flex items-center justify-between gap-1 mt-0.5">
+                          <span
+                            className={`text-[9px] font-bold ${
+                              m.targetZone === 'contact'
+                                ? 'text-cyan-300'
+                                : m.targetZone === 'cueball'
+                                  ? 'text-pink-300'
+                                  : 'text-orange-300'
+                            }`}
+                          >
+                            Stage {m.stage}
                           </span>
                           <span className="text-[9px] text-slate-400 font-mono">
                             {m.angleRangeLabel}

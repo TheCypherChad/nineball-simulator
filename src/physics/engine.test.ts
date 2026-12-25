@@ -352,7 +352,7 @@ describe('3D Pool Physics Engine', () => {
         expect(analysis.svb.targetZone).toBe(meta.targetZone);
         expect(analysis.svb.cuePosition).toBe(meta.cuePosition);
         if (meta.targetZone === 'contact') {
-          expect(analysis.svb.compactCue).toContain('Contact Point');
+          expect(analysis.svb.compactCue).toContain('Contact Pt');
         } else if (meta.targetZone === 'outer-edge') {
           expect(
             analysis.svb.compactCue.includes('Right Edge') ||

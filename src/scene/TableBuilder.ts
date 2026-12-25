@@ -1,7 +1,12 @@
 import * as THREE from 'three';
 import { BALL_DIAMETER, TABLE_HEIGHT } from '../physics/constants';
 import { PocketId, TableGeometry } from '../physics/geometry';
-import { createClothTexture, createWoodTexture } from './textures';
+import {
+  createBrushedNickelTexture,
+  createBrunswickPlaqueTexture,
+  createBrunswickWoodTextures,
+  createClothTextures,
+} from './textures';
 
 export interface BuiltTable3D {
   group: THREE.Group;
@@ -12,8 +17,13 @@ export interface BuiltTable3D {
 }
 
 /**
- * Constructs a true-to-scale (SI meters) 3D 7ft or 9ft pool table whose visual
- * cushions, angled jaws, and pocket wells match TableGeometry 1:1.
+ * Constructs an authentic, true-to-scale (SI meters) Brunswick Gold Crown V / VI
+ * tournament pool table (7ft or 9ft):
+ * - Sleek continuous rounded-rectangle outer silhouette (ZERO protruding plates or floating discs!)
+ * - True carved 6-hole slate bed with recessed black leather drop pockets below
+ * - Authentic K-55 beveled overhanging cushions matching physics segments 1:1
+ * - Glossy Mahogany top rails seamlessly joined with flush mitered brushed-nickel corner & side castings
+ * - Inlaid mother-of-pearl diamond sights, Brunswick Gold Crown nameplate & dual pedestal base
  */
 export function buildTable3D(table: TableGeometry): BuiltTable3D {
   const group = new THREE.Group();
@@ -26,257 +36,525 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
     return item;
   };
 
-  const clothTex = track(createClothTexture());
-  const woodTex = track(createWoodTexture());
+  // --- Materials ---
+  const clothTextures = createClothTextures();
+  track(clothTextures.map);
+  track(clothTextures.bumpMap);
+
+  const woodTextures = createBrunswickWoodTextures();
+  track(woodTextures.map);
+  track(woodTextures.bumpMap);
+
+  const nickelTex = track(createBrushedNickelTexture());
+  const plaqueTex = track(createBrunswickPlaqueTexture());
 
   const clothMat = track(
     new THREE.MeshStandardMaterial({
-      map: clothTex,
-      roughness: 0.86,
+      map: clothTextures.map,
+      bumpMap: clothTextures.bumpMap,
+      bumpScale: 0.0012,
+      roughness: 0.88,
       metalness: 0.02,
     })
   );
 
   const cushionClothMat = track(
     new THREE.MeshStandardMaterial({
-      color: '#11587c',
-      roughness: 0.82,
+      color: '#0c5c84',
+      bumpMap: clothTextures.bumpMap,
+      bumpScale: 0.001,
+      roughness: 0.84,
       metalness: 0.02,
     })
   );
 
   const jawFacingMat = track(
     new THREE.MeshStandardMaterial({
-      color: '#0e4766',
-      roughness: 0.8,
-      metalness: 0.04,
+      color: '#094a6b',
+      roughness: 0.82,
+      metalness: 0.03,
     })
   );
 
-  const woodMat = track(
+  const mahoganyRailMat = track(
     new THREE.MeshStandardMaterial({
-      map: woodTex,
-      roughness: 0.36,
-      metalness: 0.08,
+      map: woodTextures.map,
+      bumpMap: woodTextures.bumpMap,
+      bumpScale: 0.0008,
+      roughness: 0.22,
+      metalness: 0.06,
     })
   );
 
-  const cabinetMat = track(
+  const cabinetWoodMat = track(
     new THREE.MeshStandardMaterial({
-      color: '#171311',
+      map: woodTextures.map,
+      color: '#b08c7a',
+      roughness: 0.38,
+      metalness: 0.05,
+    })
+  );
+
+  const darkTrimMat = track(
+    new THREE.MeshStandardMaterial({
+      color: '#121010',
       roughness: 0.55,
-      metalness: 0.12,
+      metalness: 0.14,
     })
   );
 
-  const metalMat = track(
+  // Subtle satin brushed-nickel / gunmetal Brunswick Gold Crown castings
+  const brushedNickelMat = track(
     new THREE.MeshStandardMaterial({
-      color: '#2d333d',
-      roughness: 0.32,
-      metalness: 0.72,
+      map: nickelTex,
+      color: '#959ca8',
+      roughness: 0.3,
+      metalness: 0.84,
+      envMapIntensity: 0.85,
+    })
+  );
+
+  const pocketLeatherMat = track(
+    new THREE.MeshStandardMaterial({
+      color: '#040507',
+      roughness: 0.96,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
     })
   );
 
   const diamondMat = track(
     new THREE.MeshStandardMaterial({
-      color: '#e8e2d5',
-      roughness: 0.25,
-      metalness: 0.2,
-      emissive: '#3b362d',
-      emissiveIntensity: 0.15,
+      color: '#f2ede2',
+      roughness: 0.2,
+      metalness: 0.25,
+      emissive: '#3a352a',
+      emissiveIntensity: 0.12,
     })
   );
 
-  const pocketWellMat = track(
+  const plaqueMat = track(
     new THREE.MeshStandardMaterial({
-      color: '#05070a',
-      roughness: 0.95,
-      metalness: 0.0,
+      map: plaqueTex,
+      roughness: 0.28,
+      metalness: 0.65,
     })
   );
 
   const { length, width, halfL, halfW } = table;
-  const railWidth = 0.125; // Authentic ~5 inch wooden top rail
-  const cushionHeight = BALL_DIAMETER * 0.67; // ~38.3 mm above slate
-  const cushionThickness = 0.046;
-  const railTopY = cushionHeight + 0.008;
+  const cushionDepth = 0.048;
+  const cushionHeight = BALL_DIAMETER * 0.675; // ~38.6 mm above slate
+  const railWidth = 0.132; // Authentic ~5.2 inch Brunswick top rail
+  const railTopY = cushionHeight + 0.008; // ~46.6 mm above slate
+  const railThickness = 0.056;
 
-  // 1. Playing surface slate bed (extended slightly under cushions/pockets)
-  const bedGeo = track(new THREE.BoxGeometry(length + 0.08, 0.04, width + 0.08));
-  const bedMesh = new THREE.Mesh(bedGeo, clothMat);
-  bedMesh.position.set(0, -0.02, 0);
-  bedMesh.receiveShadow = true;
-  group.add(bedMesh);
+  const railInnerX = halfL + cushionDepth;
+  const railInnerZ = halfW + cushionDepth;
+  const outerX = railInnerX + railWidth;
+  const outerZ = railInnerZ + railWidth;
+  const outerCornerR = 0.055; // Sleek Brunswick Gold Crown outer corner radius
 
-  // Subtle cloth markings: head string line (-L/4), foot spot (+L/4, 0), center spot (0, 0)
-  const lineMat = track(
-    new THREE.MeshBasicMaterial({
-      color: '#93c5fd',
-      transparent: true,
-      opacity: 0.22,
+  // Flush casting span along the rails (meets mahogany rails with zero seam!)
+  const cornerCastingSpan = 0.235;
+  const sideCastingHalfSpan = 0.12;
+
+  // =========================================================================
+  // 1. TRUE CARVED 6-HOLE SLATE BED (Real sunken pocket cutouts)
+  // =========================================================================
+  const bedHalfL = halfL + 0.145;
+  const bedHalfW = halfW + 0.145;
+  const slateShape = new THREE.Shape();
+  slateShape.moveTo(-bedHalfL, -bedHalfW);
+  slateShape.lineTo(bedHalfL, -bedHalfW);
+  slateShape.lineTo(bedHalfL, bedHalfW);
+  slateShape.lineTo(-bedHalfL, bedHalfW);
+  slateShape.closePath();
+
+  for (const pocket of table.pockets) {
+    const holeR = pocket.dropRadius * 1.01;
+    const hole = new THREE.Path();
+    // Rx(-90°) maps shape +Y -> world -Z
+    hole.absarc(pocket.dropX, -pocket.dropZ, holeR, 0, Math.PI * 2, true);
+    slateShape.holes.push(hole);
+  }
+
+  const slateDepth = 0.028;
+  const slateGeo = track(
+    new THREE.ExtrudeGeometry(slateShape, {
+      depth: slateDepth,
+      bevelEnabled: false,
+      curveSegments: 16,
     })
   );
-  const headStringGeo = track(new THREE.PlaneGeometry(0.0025, width - 0.04));
-  const headString = new THREE.Mesh(headStringGeo, lineMat);
+
+  const posAttr = slateGeo.attributes.position;
+  const uvAttr = slateGeo.attributes.uv;
+  for (let i = 0; i < posAttr.count; i++) {
+    uvAttr.setXY(
+      i,
+      (posAttr.getX(i) + bedHalfL) / 1.0,
+      (posAttr.getY(i) + bedHalfW) / 1.0
+    );
+  }
+  uvAttr.needsUpdate = true;
+
+  const slateMesh = new THREE.Mesh(slateGeo, clothMat);
+  slateMesh.rotation.x = -Math.PI / 2;
+  slateMesh.position.y = -slateDepth;
+  slateMesh.receiveShadow = true;
+  group.add(slateMesh);
+
+  // Subtle Tournament Cloth Markings: Head String (-L/4) & Aramith Foot Spot (+L/4)
+  const chalkLineMat = track(
+    new THREE.MeshBasicMaterial({ color: '#bae6fd', transparent: true, opacity: 0.2 })
+  );
+  const headStringGeo = track(new THREE.PlaneGeometry(0.0022, width - 0.02));
+  const headString = new THREE.Mesh(headStringGeo, chalkLineMat);
   headString.rotation.x = -Math.PI / 2;
-  headString.position.set(-halfL * 0.5, 0.0005, 0);
+  headString.position.set(-halfL * 0.5, 0.0004, 0);
   group.add(headString);
 
-  const spotGeo = track(new THREE.CircleGeometry(0.007, 24));
-  const footSpotMat = track(
-    new THREE.MeshBasicMaterial({ color: '#0b1120', transparent: true, opacity: 0.65 })
+  const footSpotOuterGeo = track(new THREE.CircleGeometry(0.0095, 20));
+  const footSpotOuterMat = track(
+    new THREE.MeshBasicMaterial({ color: '#0a0f18', transparent: true, opacity: 0.82 })
   );
-  const footSpot = new THREE.Mesh(spotGeo, footSpotMat);
-  footSpot.rotation.x = -Math.PI / 2;
-  footSpot.position.set(halfL * 0.5, 0.0006, 0);
-  group.add(footSpot);
+  const footSpotOuter = new THREE.Mesh(footSpotOuterGeo, footSpotOuterMat);
+  footSpotOuter.rotation.x = -Math.PI / 2;
+  footSpotOuter.position.set(halfL * 0.5, 0.0005, 0);
+  group.add(footSpotOuter);
 
-  const centerSpot = new THREE.Mesh(spotGeo, lineMat);
-  centerSpot.rotation.x = -Math.PI / 2;
-  centerSpot.position.set(0, 0.0006, 0);
-  group.add(centerSpot);
+  const footSpotInnerGeo = track(new THREE.CircleGeometry(0.0032, 14));
+  const footSpotInnerMat = track(
+    new THREE.MeshBasicMaterial({ color: '#f1f5f9', transparent: true, opacity: 0.85 })
+  );
+  const footSpotInner = new THREE.Mesh(footSpotInnerGeo, footSpotInnerMat);
+  footSpotInner.rotation.x = -Math.PI / 2;
+  footSpotInner.position.set(halfL * 0.5, 0.0006, 0);
+  group.add(footSpotInner);
 
-  // 2. Build 3D Cushions & Jaws directly from exact physics CushionSegments
+  // =========================================================================
+  // 2. AUTHENTIC K-55 BEVELED OVERHANGING CUSHIONS & JAW FACINGS
+  // =========================================================================
+  const makeCushionProfile = (depth: number, h: number, isJaw: boolean): THREE.Shape => {
+    const s = new THREE.Shape();
+    if (isJaw) {
+      s.moveTo(0, 0.001);
+      s.lineTo(0, h * 0.96);
+      s.lineTo(depth, h);
+      s.lineTo(depth, 0);
+      s.closePath();
+    } else {
+      const noseY = BALL_DIAMETER * 0.635;
+      s.moveTo(0.012, 0.0);
+      s.lineTo(0.0, noseY - 0.003);
+      s.lineTo(0.0, noseY + 0.002);
+      s.lineTo(0.008, h);
+      s.lineTo(depth, h);
+      s.lineTo(depth, 0.0);
+      s.closePath();
+    }
+    return s;
+  };
+
+  const straightCushionProfile = makeCushionProfile(cushionDepth + 0.004, cushionHeight, false);
+  const jawProfile = makeCushionProfile(0.032, cushionHeight * 0.98, true);
+
   for (const seg of table.segments) {
     const dx = seg.bx - seg.ax;
     const dz = seg.bz - seg.az;
-    const segLen = Math.hypot(dx, dz);
-    if (segLen < 1e-4) continue;
+    const rawLen = Math.hypot(dx, dz);
+    if (rawLen < 1e-4) continue;
 
-    // Outward normal away from table center
-    let nx = -dz / segLen;
-    let nz = dx / segLen;
-    const midX = (seg.ax + seg.bx) * 0.5;
-    const midZ = (seg.az + seg.bz) * 0.5;
-    // Ensure normal points OUTWARD from table center (away from origin)
+    // Trim visual jaw facing neatly where it meets the pocket throat wall (physics keeps full segment!)
+    const segLen = seg.isJaw ? Math.min(rawLen, 0.042) : rawLen;
+    const tx = dx / rawLen;
+    const tz = dz / rawLen;
+    const endX = seg.ax + tx * segLen;
+    const endZ = seg.az + tz * segLen;
+
+    let nx = -tz;
+    let nz = tx;
+    const midX = (seg.ax + endX) * 0.5;
+    const midZ = (seg.az + endZ) * 0.5;
     if (midX * nx + midZ * nz < 0) {
       nx = -nx;
       nz = -nz;
     }
 
-    const depth = seg.isJaw ? 0.018 : cushionThickness;
-    const h = seg.isJaw ? cushionHeight * 0.96 : cushionHeight;
-    const cGeo = track(new THREE.BoxGeometry(segLen, h, depth));
-    const cMesh = new THREE.Mesh(cGeo, seg.isJaw ? jawFacingMat : cushionClothMat);
-
-    const angle = Math.atan2(dz, dx);
-    cMesh.rotation.y = -angle;
-    cMesh.position.set(
-      midX + nx * (depth * 0.5),
-      h * 0.5,
-      midZ + nz * (depth * 0.5)
+    const cGeo = track(
+      new THREE.ExtrudeGeometry(seg.isJaw ? jawProfile : straightCushionProfile, {
+        depth: segLen,
+        bevelEnabled: false,
+      })
     );
-    cMesh.castShadow = true;
+
+    const dirX = -nz;
+    const dirZ = nx;
+    const alignsWithAB = dirX * tx + dirZ * tz > 0;
+    const startX = alignsWithAB ? seg.ax : endX;
+    const startZ = alignsWithAB ? seg.az : endZ;
+
+    const basis = new THREE.Matrix4().makeBasis(
+      new THREE.Vector3(nx, 0, nz),
+      new THREE.Vector3(0, 1, 0),
+      new THREE.Vector3(dirX, 0, dirZ)
+    );
+    const cMesh = new THREE.Mesh(
+      cGeo,
+      seg.isJaw ? jawFacingMat : cushionClothMat
+    );
+    cMesh.setRotationFromMatrix(basis);
+    cMesh.position.set(startX, 0, startZ);
     cMesh.receiveShadow = true;
     group.add(cMesh);
   }
 
-  // 3. Outer Wooden Top Rails (leaving pocket openings clear!)
-  const dC = table.cornerMouth / Math.SQRT2;
-  const halfS = table.sideMouth / 2;
-  const railH = railTopY + 0.04;
-  const railY = railTopY - railH / 2;
+  // =========================================================================
+  // 3. GLOSSY MAHOGANY TOP RAILS (Exact flush join with Brunswick castings!)
+  // =========================================================================
+  const railBevel = 0.003;
+  const railExtrudeDepth = railThickness - railBevel * 2;
+  const railBaseY = railTopY - railThickness + railBevel;
 
-  const addWoodRail = (x1: number, z1: number, x2: number, z2: number, thick: number) => {
-    const rx = Math.abs(x2 - x1);
-    const rz = Math.abs(z2 - z1);
-    const w = rx > rz ? rx : thick;
-    const d = rz > rx ? rz : thick;
-    const geo = track(new THREE.BoxGeometry(w, railH, d));
-    const mesh = new THREE.Mesh(geo, woodMat);
-    mesh.position.set((x1 + x2) * 0.5, railY, (z1 + z2) * 0.5);
-    mesh.castShadow = true;
+  const addMahoganyRail = (
+    x1: number,
+    z1: number,
+    x2: number,
+    z2: number,
+    isHorizontal: boolean
+  ) => {
+    const len = isHorizontal ? Math.abs(x2 - x1) : Math.abs(z2 - z1);
+    const w = railWidth - railBevel * 2;
+    const shape = new THREE.Shape();
+    shape.moveTo(-len / 2, -w / 2);
+    shape.lineTo(len / 2, -w / 2);
+    shape.lineTo(len / 2, w / 2);
+    shape.lineTo(-len / 2, w / 2);
+    shape.closePath();
+
+    const geo = track(
+      new THREE.ExtrudeGeometry(shape, {
+        depth: railExtrudeDepth,
+        bevelEnabled: true,
+        bevelThickness: railBevel,
+        bevelSize: railBevel,
+        bevelSegments: 1,
+      })
+    );
+    const mesh = new THREE.Mesh(geo, mahoganyRailMat);
+    mesh.rotation.x = -Math.PI / 2;
+    if (!isHorizontal) mesh.rotation.z = Math.PI / 2;
+    mesh.position.set((x1 + x2) * 0.5, railBaseY, (z1 + z2) * 0.5);
     mesh.receiveShadow = true;
     group.add(mesh);
   };
 
-  // Top wooden rails (-Z)
-  const outerZ = halfW + cushionThickness + railWidth / 2;
-  const outerX = halfL + cushionThickness + railWidth / 2;
-  addWoodRail(-halfL + dC * 0.65, -outerZ, -halfS - 0.01, -outerZ, railWidth);
-  addWoodRail(halfS + 0.01, -outerZ, halfL - dC * 0.65, -outerZ, railWidth);
-  // Bottom wooden rails (+Z)
-  addWoodRail(-halfL + dC * 0.65, outerZ, -halfS - 0.01, outerZ, railWidth);
-  addWoodRail(halfS + 0.01, outerZ, halfL - dC * 0.65, outerZ, railWidth);
-  // Left & Right wooden rails (-X, +X)
-  addWoodRail(-outerX, -halfW + dC * 0.65, -outerX, halfW - dC * 0.65, railWidth);
-  addWoodRail(outerX, -halfW + dC * 0.65, outerX, halfW - dC * 0.65, railWidth);
+  const longRailCenterZ = railInnerZ + railWidth / 2;
+  const shortRailCenterX = railInnerX + railWidth / 2;
+  const longStart = outerX - cornerCastingSpan;
+  const shortStart = outerZ - cornerCastingSpan;
 
-  // 4. Authentic Aiming Diamonds (18 inlaid diamonds along top rails)
-  const diamondGeo = track(new THREE.BoxGeometry(0.013, 0.002, 0.013));
-  const addDiamond = (x: number, z: number) => {
-    const dMesh = new THREE.Mesh(diamondGeo, diamondMat);
-    dMesh.rotation.y = Math.PI / 4;
-    dMesh.position.set(x, railTopY + 0.001, z);
-    group.add(dMesh);
+  // 4 Long mahogany rail sections (flush against corner & side castings)
+  addMahoganyRail(-longStart, -longRailCenterZ, -sideCastingHalfSpan, -longRailCenterZ, true);
+  addMahoganyRail(sideCastingHalfSpan, -longRailCenterZ, longStart, -longRailCenterZ, true);
+  addMahoganyRail(-longStart, longRailCenterZ, -sideCastingHalfSpan, longRailCenterZ, true);
+  addMahoganyRail(sideCastingHalfSpan, longRailCenterZ, longStart, longRailCenterZ, true);
+
+  // 2 Short mahogany rail sections (flush against corner castings)
+  addMahoganyRail(-shortRailCenterX, -shortStart, -shortRailCenterX, shortStart, false);
+  addMahoganyRail(shortRailCenterX, -shortStart, shortRailCenterX, shortStart, false);
+
+  // =========================================================================
+  // 4. INLAID MOTHER-OF-PEARL RAIL SIGHTS & BRUNSWICK GOLD CROWN NAMEPLATE
+  // =========================================================================
+  const diamondOuterGeo = track(new THREE.BoxGeometry(0.015, 0.0012, 0.015));
+  const diamondInnerGeo = track(new THREE.BoxGeometry(0.011, 0.0016, 0.011));
+  const addDiamondSight = (x: number, z: number) => {
+    const border = new THREE.Mesh(diamondOuterGeo, darkTrimMat);
+    border.rotation.y = Math.PI / 4;
+    border.position.set(x, railTopY + 0.0005, z);
+    group.add(border);
+
+    const inlay = new THREE.Mesh(diamondInnerGeo, diamondMat);
+    inlay.rotation.y = Math.PI / 4;
+    inlay.position.set(x, railTopY + 0.0008, z);
+    group.add(inlay);
   };
 
-  // Long rails: 3 diamonds per half (1/8, 2/8, 3/8 from center on each side)
   for (const sz of [-1, 1]) {
     for (const frac of [-3 / 8, -2 / 8, -1 / 8, 1 / 8, 2 / 8, 3 / 8]) {
-      addDiamond(frac * length, sz * (halfW + cushionThickness + railWidth * 0.42));
+      addDiamondSight(frac * length, sz * (railInnerZ + railWidth * 0.44));
     }
   }
-  // Short rails: 3 diamonds (at -1/4, 0, +1/4 of width)
   for (const sx of [-1, 1]) {
     for (const frac of [-1 / 4, 0, 1 / 4]) {
-      addDiamond(sx * (halfL + cushionThickness + railWidth * 0.42), frac * width);
+      addDiamondSight(sx * (railInnerX + railWidth * 0.44), frac * width);
     }
   }
 
-  // 5. 6 Pockets: Deep recessed wells, solid 3D outer rail castings (no floating rings!), clickable targets
+  // Authentic flush "BRUNSWICK GOLD CROWN" nameplate on head rail & foot apron
+  const plaqueGeo = track(new THREE.BoxGeometry(0.034, 0.0018, 0.145));
+  const headPlaque = new THREE.Mesh(plaqueGeo, plaqueMat);
+  headPlaque.position.set(-railInnerX - railWidth * 0.72, railTopY + 0.0009, 0);
+  group.add(headPlaque);
+
+  const apronPlaqueGeo = track(new THREE.BoxGeometry(0.004, 0.044, 0.175));
+  const footApronPlaque = new THREE.Mesh(apronPlaqueGeo, plaqueMat);
+  footApronPlaque.position.set(outerX - 0.025, -0.09, 0);
+  group.add(footApronPlaque);
+
+  // =========================================================================
+  // 5. FLUSH MITERED BRUNSWICK CORNER & SIDE CASTINGS + REAL DROP POCKETS
+  // =========================================================================
+  // 5a. Build ONE canonical Top-Right corner casting (+X, +Y in XY shape => +X, -Z in world)
+  // and mirror it cleanly into all 4 corners! Outer contour matches the table rectangle + rounded corner 1:1.
+  const cornerSample = table.pockets.find((p) => p.id === 'TR')!;
+  const cHoleR = cornerSample.dropRadius * 1.01;
+  const cx = Math.abs(cornerSample.dropX);
+  const cy = Math.abs(cornerSample.dropZ);
+  const cDelta = railInnerX - cx; // same as railInnerZ - cy
+  const cChord = Math.sqrt(Math.max(0.0001, cHoleR * cHoleR - cDelta * cDelta));
+  // Intersections of pocket circle with inner rail lines y = railInnerZ and x = railInnerX:
+  const pAx = cx - cChord;
+  const pAy = railInnerZ;
+  const pBx = railInnerX;
+  const pBy = cy - cChord;
+  const angleA = Math.atan2(pAy - cy, pAx - cx);
+  const angleB = Math.atan2(pBy - cy, pBx - cx);
+
+  const cornerCastingShape = new THREE.Shape();
+  cornerCastingShape.moveTo(outerX - cornerCastingSpan, railInnerZ + railBevel);
+  cornerCastingShape.lineTo(pAx, pAy);
+  // Concave circular pocket mouth carved cleanly into the flush metal corner casting
+  cornerCastingShape.absarc(cx, cy, cHoleR, angleA, angleB, true);
+  cornerCastingShape.lineTo(railInnerX + railBevel, outerZ - cornerCastingSpan);
+  cornerCastingShape.lineTo(outerX - railBevel, outerZ - cornerCastingSpan);
+  cornerCastingShape.lineTo(outerX - railBevel, outerZ - outerCornerR);
+  // Sleek Brunswick rounded outer table corner (flush with mahogany rails!)
+  cornerCastingShape.absarc(
+    outerX - outerCornerR,
+    outerZ - outerCornerR,
+    outerCornerR - railBevel,
+    0,
+    Math.PI / 2,
+    false
+  );
+  cornerCastingShape.lineTo(outerX - cornerCastingSpan, outerZ - railBevel);
+  cornerCastingShape.closePath();
+
+  const cornerCastingGeo = track(
+    new THREE.ExtrudeGeometry(cornerCastingShape, {
+      depth: railExtrudeDepth + 0.0006,
+      bevelEnabled: true,
+      bevelThickness: railBevel,
+      bevelSize: railBevel,
+      bevelSegments: 1,
+      curveSegments: 14,
+    })
+  );
+
+  // 5b. Build ONE canonical Top-Middle side pocket casting (+Y in XY shape => -Z in world)
+  // Straight flush outer edge at y = outerZ - railBevel (ZERO bulging metal plate!)
+  const sideSample = table.pockets.find((p) => p.id === 'TM')!;
+  const sHoleR = sideSample.dropRadius * 1.01;
+  const sy = Math.abs(sideSample.dropZ);
+  const sDelta = railInnerZ - sy;
+  const sChord = Math.sqrt(Math.max(0.0001, sHoleR * sHoleR - sDelta * sDelta));
+  const angleSL = Math.atan2(railInnerZ - sy, -sChord);
+  const angleSR = Math.atan2(railInnerZ - sy, sChord);
+
+  const sideCastingShape = new THREE.Shape();
+  sideCastingShape.moveTo(-sideCastingHalfSpan, railInnerZ + railBevel);
+  sideCastingShape.lineTo(-sChord, railInnerZ);
+  // Concave circular pocket mouth carved cleanly out of the flush side casting
+  sideCastingShape.absarc(0, sy, sHoleR, angleSL, angleSR, true);
+  sideCastingShape.lineTo(sideCastingHalfSpan, railInnerZ + railBevel);
+  sideCastingShape.lineTo(sideCastingHalfSpan, outerZ - railBevel);
+  sideCastingShape.lineTo(-sideCastingHalfSpan, outerZ - railBevel);
+  sideCastingShape.closePath();
+
+  const sideCastingGeo = track(
+    new THREE.ExtrudeGeometry(sideCastingShape, {
+      depth: railExtrudeDepth + 0.0006,
+      bevelEnabled: true,
+      bevelThickness: railBevel,
+      bevelSize: railBevel,
+      bevelSegments: 1,
+      curveSegments: 14,
+    })
+  );
+
+  // Place all 4 corner castings & 2 side castings + sunken 3D leather drop pockets
   for (const pocket of table.pockets) {
-    const wellRadius = pocket.dropRadius * 1.02;
+    const holeR = pocket.dropRadius * 1.01;
 
-    // Deep dark pocket cup below the slate bed
-    const wellGeo = track(
-      new THREE.CylinderGeometry(wellRadius, wellRadius * 0.85, 0.14, 28)
+    // Deep dark leather pocket sleeve extending DOWN through the carved slate hole
+    const linerHeight = 0.145;
+    const linerWallGeo = track(
+      new THREE.CylinderGeometry(holeR, holeR * 0.88, linerHeight, 18, 1, true)
     );
-    const wellMesh = new THREE.Mesh(wellGeo, pocketWellMat);
-    wellMesh.position.set(pocket.dropX, -0.072, pocket.dropZ);
-    group.add(wellMesh);
+    const linerWall = new THREE.Mesh(linerWallGeo, pocketLeatherMat);
+    linerWall.position.set(pocket.dropX, -linerHeight / 2 + 0.0005, pocket.dropZ);
+    group.add(linerWall);
 
-    // Flush dark pocket hole cutout directly on the slate bed (y = 0.0007)
-    const mouthDiscGeo = track(new THREE.CircleGeometry(wellRadius * 0.96, 28));
-    const mouthDisc = new THREE.Mesh(mouthDiscGeo, pocketWellMat);
-    mouthDisc.rotation.x = -Math.PI / 2;
-    mouthDisc.position.set(pocket.dropX, 0.0007, pocket.dropZ);
-    group.add(mouthDisc);
+    const linerFloorGeo = track(new THREE.CircleGeometry(holeR * 0.89, 16));
+    const linerFloor = new THREE.Mesh(linerFloorGeo, pocketLeatherMat);
+    linerFloor.rotation.x = -Math.PI / 2;
+    linerFloor.position.set(pocket.dropX, -linerHeight + 0.002, pocket.dropZ);
+    group.add(linerFloor);
 
-    // Solid 3D curved outer pocket casting wrapping ONLY the outer rim flush with the wooden rails
+    // Subtle recessed black rubber pocket liner lip flush inside the metal casting opening
+    const linerLipGeo = track(
+      new THREE.CylinderGeometry(holeR + 0.004, holeR + 0.004, railTopY + 0.002, 18, 1, true)
+    );
+    const linerLip = new THREE.Mesh(linerLipGeo, pocketLeatherMat);
+    linerLip.position.set(pocket.dropX, (railTopY + 0.002) / 2 - 0.003, pocket.dropZ);
+    // Clip only the outer half of the rubber lip? Use partial arc on outer side only!
+    linerLipGeo.dispose();
     const ox = pocket.isCorner ? Math.sign(pocket.dropX) : 0;
     const oz = Math.sign(pocket.dropZ);
-    const shapeAngle = Math.atan2(-oz, ox); // Maps world (ox, oz) into XY shape rotated by Rx(-90°)
-    const arcHalf = pocket.isCorner ? Math.PI * 0.56 : Math.PI * 0.48;
-    const innerR = wellRadius * 0.96;
-    const outerR = wellRadius + (pocket.isCorner ? 0.062 : 0.052);
-
-    const castingShape = new THREE.Shape();
-    castingShape.absarc(0, 0, outerR, shapeAngle - arcHalf, shapeAngle + arcHalf, false);
-    castingShape.absarc(0, 0, innerR, shapeAngle + arcHalf, shapeAngle - arcHalf, true);
-    castingShape.closePath();
-
-    const castingGeo = track(
-      new THREE.ExtrudeGeometry(castingShape, {
-        depth: railH,
-        bevelEnabled: true,
-        bevelThickness: 0.003,
-        bevelSize: 0.003,
-        bevelSegments: 2,
-        curveSegments: 20,
-      })
+    const outTheta = Math.atan2(ox, oz); // Three.js CylinderGeometry: x = r*sin(t), z = r*cos(t)
+    const arcLen = pocket.isCorner ? Math.PI * 1.15 : Math.PI * 1.05;
+    const partialLipGeo = track(
+      new THREE.CylinderGeometry(
+        holeR + 0.001,
+        holeR + 0.001,
+        railTopY + 0.003,
+        16,
+        1,
+        true,
+        outTheta - arcLen / 2,
+        arcLen
+      )
     );
-    const castingMesh = new THREE.Mesh(castingGeo, metalMat);
-    castingMesh.rotation.x = -Math.PI / 2;
-    castingMesh.position.set(pocket.dropX, railTopY - railH, pocket.dropZ);
-    castingMesh.castShadow = true;
-    castingMesh.receiveShadow = true;
-    group.add(castingMesh);
+    const partialLip = new THREE.Mesh(partialLipGeo, pocketLeatherMat);
+    partialLip.position.set(pocket.dropX, (railTopY + 0.003) / 2 - 0.002, pocket.dropZ);
+    group.add(partialLip);
 
-    // Subtle target pocket indicator ring flush inside pocket mouth (only visible on active target pocket)
-    const ringGeo = track(
-      new THREE.RingGeometry(wellRadius * 0.68, wellRadius * 0.9, 32)
-    );
+    // Mount the exact flush Brunswick brushed-nickel casting (zero floating/protruding plates!)
+    if (pocket.isCorner) {
+      const sx = Math.sign(pocket.dropX);
+      const sz = Math.sign(pocket.dropZ);
+      const castMesh = new THREE.Mesh(cornerCastingGeo, brushedNickelMat);
+      castMesh.rotation.x = -Math.PI / 2;
+      // Shape is in (+X, +Y) => world (+X, -Z). Mirror via scale to hit all 4 corners cleanly.
+      // Note: if sx * (-sz) < 0 (odd reflection), Three.js handles front/back with DoubleSide on mirrored material
+      castMesh.scale.set(sx, -sz, 1);
+      castMesh.position.set(0, railBaseY, 0);
+      castMesh.receiveShadow = true;
+      group.add(castMesh);
+    } else {
+      const sz = Math.sign(pocket.dropZ);
+      const castMesh = new THREE.Mesh(sideCastingGeo, brushedNickelMat);
+      castMesh.rotation.x = -Math.PI / 2;
+      castMesh.scale.set(1, -sz, 1);
+      castMesh.position.set(0, railBaseY, 0);
+      castMesh.receiveShadow = true;
+      group.add(castMesh);
+    }
+
+    // Subtle target pocket indicator ring recessed inside the dark pocket throat
+    const ringGeo = track(new THREE.RingGeometry(holeR * 0.7, holeR * 0.88, 24));
     const ringMat = track(
       new THREE.MeshBasicMaterial({
         color: '#38bdf8',
@@ -287,13 +565,13 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
     );
     const ringMesh = new THREE.Mesh(ringGeo, ringMat);
     ringMesh.rotation.x = -Math.PI / 2;
-    ringMesh.position.set(pocket.dropX, 0.0018, pocket.dropZ);
+    ringMesh.position.set(pocket.dropX, -0.004, pocket.dropZ);
     group.add(ringMesh);
     pocketHighlightRings.set(pocket.id, ringMesh);
 
-    // Clickable invisible cylinder for easy pocket selection on MacBook & Smartphone
+    // Invisible click target for selecting pocket
     const hitGeo = track(
-      new THREE.CylinderGeometry(wellRadius * 1.5, wellRadius * 1.5, 0.06, 16)
+      new THREE.CylinderGeometry(holeR * 1.45, holeR * 1.45, 0.06, 12)
     );
     const hitMat = track(new THREE.MeshBasicMaterial({ visible: false }));
     const hitMesh = new THREE.Mesh(hitGeo, hitMat);
@@ -303,37 +581,86 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
     pocketClickMeshes.push({ pocketId: pocket.id, mesh: hitMesh });
   }
 
-  // 6. Table Cabinet Apron & 4 Sturdy Legs down to Floor (-TABLE_HEIGHT)
-  const totalOuterL = length + (cushionThickness + railWidth) * 2;
-  const totalOuterW = width + (cushionThickness + railWidth) * 2;
-  const apronHeight = 0.24;
-  const apronGeo = track(
-    new THREE.BoxGeometry(totalOuterL - 0.08, apronHeight, totalOuterW - 0.08)
-  );
-  const apronMesh = new THREE.Mesh(apronGeo, cabinetMat);
-  apronMesh.position.set(0, -0.04 - apronHeight / 2, 0);
-  apronMesh.castShadow = true;
+  // Ensure mirrored corner/side castings render both faces cleanly without inverted normals
+  brushedNickelMat.side = THREE.DoubleSide;
+
+  // =========================================================================
+  // 6. BRUNSWICK GOLD CROWN APRON, BRUSHED-NICKEL TRIM & DUAL PEDESTALS
+  // =========================================================================
+  const apronL = outerX * 2 - 0.06;
+  const apronW = outerZ * 2 - 0.06;
+  const apronH = 0.23;
+
+  const apronGeo = track(new THREE.BoxGeometry(apronL, apronH, apronW));
+  const apronMesh = new THREE.Mesh(apronGeo, cabinetWoodMat);
+  apronMesh.position.set(0, -0.025 - apronH / 2, 0);
   group.add(apronMesh);
 
-  const legHeight = TABLE_HEIGHT - 0.04 - apronHeight;
-  const legGeo = track(new THREE.BoxGeometry(0.11, legHeight, 0.11));
-  const legOffsetX = totalOuterL * 0.5 - 0.22;
-  const legOffsetZ = totalOuterW * 0.5 - 0.2;
+  // Iconic horizontal brushed-nickel Gold Crown lower apron molding
+  const trimBandGeo = track(new THREE.BoxGeometry(apronL + 0.012, 0.022, apronW + 0.012));
+  const trimBand = new THREE.Mesh(trimBandGeo, brushedNickelMat);
+  trimBand.position.set(0, -0.025 - apronH + 0.024, 0);
+  group.add(trimBand);
+
+  const shadowRevealGeo = track(new THREE.BoxGeometry(apronL + 0.008, 0.016, apronW + 0.008));
+  const shadowReveal = new THREE.Mesh(shadowRevealGeo, darkTrimMat);
+  shadowReveal.position.set(0, -0.022, 0);
+  group.add(shadowReveal);
+
+  // Dual Flared Brunswick Gold Crown Pedestal Legs + Center Stretcher
+  const pedHeight = TABLE_HEIGHT - 0.025 - apronH;
+  const pedX = halfL * 0.62;
+  const pedTopW = apronW * 0.72;
+  const pedBotW = apronW * 0.84;
+
+  const pedShape = new THREE.Shape();
+  pedShape.moveTo(-pedBotW / 2, 0);
+  pedShape.lineTo(pedBotW / 2, 0);
+  pedShape.lineTo(pedTopW / 2, pedHeight);
+  pedShape.lineTo(-pedTopW / 2, pedHeight);
+  pedShape.closePath();
+
+  const pedDepth = 0.22;
+  const pedGeo = track(
+    new THREE.ExtrudeGeometry(pedShape, {
+      depth: pedDepth,
+      bevelEnabled: false,
+    })
+  );
+
   for (const sx of [-1, 1]) {
+    const ped = new THREE.Mesh(pedGeo, cabinetWoodMat);
+    ped.rotation.y = Math.PI / 2;
+    ped.position.set(sx * pedX - pedDepth / 2, -TABLE_HEIGHT + 0.02, 0);
+    group.add(ped);
+
     for (const sz of [-1, 1]) {
-      const leg = new THREE.Mesh(legGeo, cabinetMat);
-      leg.position.set(sx * legOffsetX, -TABLE_HEIGHT + legHeight / 2, sz * legOffsetZ);
-      group.add(leg);
+      const footGeo = track(new THREE.CylinderGeometry(0.055, 0.068, 0.028, 16));
+      const foot = new THREE.Mesh(footGeo, brushedNickelMat);
+      foot.position.set(sx * pedX, -TABLE_HEIGHT + 0.014, sz * (pedBotW * 0.42));
+      group.add(foot);
     }
   }
 
-  // 7. Subtle Pool Hall Floor Plane & Overhead Light Bar for authentic spatial framing
-  const floorGeo = track(new THREE.PlaneGeometry(14, 14));
+  const stretcherGeo = track(new THREE.BoxGeometry(pedX * 2, 0.13, 0.14));
+  const stretcher = new THREE.Mesh(stretcherGeo, darkTrimMat);
+  stretcher.position.set(0, -TABLE_HEIGHT + pedHeight * 0.42, 0);
+  group.add(stretcher);
+
+  const stretcherTrimGeo = track(new THREE.BoxGeometry(pedX * 2 - 0.1, 0.018, 0.148));
+  const stretcherTrim = new THREE.Mesh(stretcherTrimGeo, brushedNickelMat);
+  stretcherTrim.position.set(0, -TABLE_HEIGHT + pedHeight * 0.42, 0);
+  group.add(stretcherTrim);
+
+  // =========================================================================
+  // 7. BILLIARD HALL FLOOR & SUSPENDED TOURNAMENT LIGHT CANOPY
+  // =========================================================================
+  const floorGeo = track(new THREE.PlaneGeometry(16, 16));
   const floorMat = track(
     new THREE.MeshStandardMaterial({
-      color: '#0c1118',
-      roughness: 0.92,
-      metalness: 0.05,
+      color: '#11161f',
+      roughness: 0.85,
+      metalness: 0.08,
     })
   );
   const floor = new THREE.Mesh(floorGeo, floorMat);
@@ -342,27 +669,24 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
   floor.receiveShadow = true;
   group.add(floor);
 
-  // Subtle glowing overhead tournament light panel above the table (hidden in Top-Down view)
   const lightFixtureGroup = new THREE.Group();
-  const fixtureGeo = track(new THREE.BoxGeometry(length * 0.72, 0.04, 0.34));
+  const fixtureGeo = track(new THREE.BoxGeometry(length * 0.78, 0.045, 0.38));
   const fixtureMat = track(
     new THREE.MeshStandardMaterial({
-      color: '#1e293b',
-      roughness: 0.4,
-      metalness: 0.6,
+      color: '#181e28',
+      roughness: 0.35,
+      metalness: 0.72,
     })
   );
   const fixture = new THREE.Mesh(fixtureGeo, fixtureMat);
-  fixture.position.set(0, 1.48, 0);
+  fixture.position.set(0, 1.52, 0);
   lightFixtureGroup.add(fixture);
 
-  const diffuserGeo = track(new THREE.PlaneGeometry(length * 0.68, 0.28));
-  const diffuserMat = track(
-    new THREE.MeshBasicMaterial({ color: '#f8fafc' })
-  );
+  const diffuserGeo = track(new THREE.PlaneGeometry(length * 0.74, 0.32));
+  const diffuserMat = track(new THREE.MeshBasicMaterial({ color: '#fffcf5' }));
   const diffuser = new THREE.Mesh(diffuserGeo, diffuserMat);
   diffuser.rotation.x = Math.PI / 2;
-  diffuser.position.set(0, 1.458, 0);
+  diffuser.position.set(0, 1.495, 0);
   lightFixtureGroup.add(diffuser);
   group.add(lightFixtureGroup);
 

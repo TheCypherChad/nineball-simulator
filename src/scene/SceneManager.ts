@@ -110,18 +110,51 @@ export class SceneManager {
       antialias: true,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
     this.renderer.setSize(container.clientWidth || 800, container.clientHeight || 600);
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
     container.appendChild(this.renderer.domElement);
 
-    // 2. Scene & Lighting (authentic warm overhead pool-hall lighting)
+    // 2. Scene, Pool-Hall IBL Reflections & Lighting
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#090e16');
-    this.scene.fog = new THREE.FogExp2('#090e16', 0.11);
+    this.scene.background = new THREE.Color('#0a0f18');
+    this.scene.fog = new THREE.FogExp2('#0a0f18', 0.095);
+
+    // Build a procedural Pool-Hall PMREM Environment Map so brushed-nickel Brunswick
+    // castings, glossy mahogany lacquer, and phenolic Aramith balls have realistic reflections!
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const envScene = new THREE.Scene();
+    envScene.background = new THREE.Color('#0e1522');
+    const envLightBox = new THREE.Mesh(
+      new THREE.PlaneGeometry(6.0, 2.2),
+      new THREE.MeshBasicMaterial({ color: '#fffbf0', side: THREE.DoubleSide })
+    );
+    envLightBox.rotation.x = Math.PI / 2;
+    envLightBox.position.set(0, 3.2, 0);
+    envScene.add(envLightBox);
+
+    const envAccent1 = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.0, 1.2),
+      new THREE.MeshBasicMaterial({ color: '#d97706', side: THREE.DoubleSide })
+    );
+    envAccent1.position.set(0, 1.2, -5.0);
+    envScene.add(envAccent1);
+
+    const envAccent2 = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.0, 1.2),
+      new THREE.MeshBasicMaterial({ color: '#38bdf8', side: THREE.DoubleSide })
+    );
+    envAccent2.position.set(0, 1.0, 5.0);
+    envScene.add(envAccent2);
+
+    const envRT = pmrem.fromScene(envScene, 0.04);
+    this.scene.environment = envRT.texture;
+    pmrem.dispose();
 
     this.camera = new THREE.PerspectiveCamera(
       40,
@@ -130,30 +163,30 @@ export class SceneManager {
       30
     );
 
-    const hemiLight = new THREE.HemisphereLight('#dce9f7', '#0f172a', 0.65);
+    const hemiLight = new THREE.HemisphereLight('#e2eefc', '#181412', 0.6);
     this.scene.add(hemiLight);
 
-    const mainLight = new THREE.DirectionalLight('#fffdf6', 1.35);
-    mainLight.position.set(0.15, 2.3, 0.1);
+    const mainLight = new THREE.DirectionalLight('#fffdf6', 1.45);
+    mainLight.position.set(0.12, 2.4, 0.08);
     mainLight.castShadow = true;
-    mainLight.shadow.mapSize.width = 2048;
-    mainLight.shadow.mapSize.height = 2048;
+    mainLight.shadow.mapSize.width = 1024;
+    mainLight.shadow.mapSize.height = 1024;
     mainLight.shadow.camera.near = 0.5;
     mainLight.shadow.camera.far = 5.5;
-    mainLight.shadow.camera.left = -1.7;
-    mainLight.shadow.camera.right = 1.7;
-    mainLight.shadow.camera.top = 1.1;
-    mainLight.shadow.camera.bottom = -1.1;
+    mainLight.shadow.camera.left = -1.75;
+    mainLight.shadow.camera.right = 1.75;
+    mainLight.shadow.camera.top = 1.15;
+    mainLight.shadow.camera.bottom = -1.15;
     mainLight.shadow.bias = -0.0005;
     this.scene.add(mainLight);
 
-    // Secondary pool-light points along table length for even tournament illumination
-    const leftLamp = new THREE.PointLight('#fff8eb', 1.1, 6, 1.5);
-    leftLamp.position.set(-0.65, 1.25, 0);
+    // Even tournament canopy point lights along the table length
+    const leftLamp = new THREE.PointLight('#fff8eb', 1.25, 6.5, 1.4);
+    leftLamp.position.set(-0.68, 1.32, 0);
     this.scene.add(leftLamp);
 
-    const rightLamp = new THREE.PointLight('#fff8eb', 1.1, 6, 1.5);
-    rightLamp.position.set(0.65, 1.25, 0);
+    const rightLamp = new THREE.PointLight('#fff8eb', 1.25, 6.5, 1.4);
+    rightLamp.position.set(0.68, 1.32, 0);
     this.scene.add(rightLamp);
 
     // 3. Shared Ball Geometry & Contact Shadow
@@ -255,6 +288,8 @@ export class SceneManager {
     return line;
   }
 
+  private lineSignatures = new WeakMap<THREE.Line, string>();
+
   private updateLinePoints(
     line: THREE.Line,
     points: THREE.Vector3[],
@@ -262,6 +297,13 @@ export class SceneManager {
   ): void {
     line.visible = visible && points.length >= 2;
     if (!line.visible) return;
+    let sig = `${points.length}`;
+    for (let i = 0; i < points.length; i++) {
+      sig += `|${points[i].x.toFixed(4)},${points[i].z.toFixed(4)}`;
+    }
+    if (this.lineSignatures.get(line) === sig) return;
+    this.lineSignatures.set(line, sig);
+
     line.geometry.dispose();
     line.geometry = new THREE.BufferGeometry().setFromPoints(points);
     if (line.material instanceof THREE.LineDashedMaterial) {
@@ -309,6 +351,9 @@ export class SceneManager {
     this.cueGroup.add(butt);
   }
 
+  private lastRenderSig = '';
+  private forceRender = true;
+
   public rebuildTable(table: TableGeometry): void {
     this.tableGeometry = table;
     if (this.table3D) {
@@ -317,14 +362,17 @@ export class SceneManager {
     }
     this.table3D = buildTable3D(table);
     this.scene.add(this.table3D.group);
+    this.forceRender = true;
   }
 
   public resetStandingOrbit(): void {
     this.standingOrbitYaw = 0;
+    this.forceRender = true;
   }
 
   public snapCameraNextFrame(): void {
     this.cameraInitialized = false;
+    this.forceRender = true;
   }
 
   private ensureBallMeshes(balls: BallState[], showMeaslesDots: boolean): void {
@@ -367,12 +415,11 @@ export class SceneManager {
       if (!this.ballMeshes.has(ball.id)) {
         const tex = createBallTexture(ball.id, showMeaslesDots);
         this.ballTextures.set(ball.id, tex);
-        const mat = new THREE.MeshPhysicalMaterial({
+        const mat = new THREE.MeshStandardMaterial({
           map: tex,
-          roughness: 0.14,
-          metalness: 0.02,
-          clearcoat: 1.0,
-          clearcoatRoughness: 0.06,
+          roughness: 0.09,
+          metalness: 0.06,
+          envMapIntensity: 1.35,
         });
         const mesh = new THREE.Mesh(this.ballGeo, mat);
         mesh.castShadow = true;
@@ -601,13 +648,37 @@ export class SceneManager {
     }
 
     // 5. Update Camera Rig (Body Height, Stance, Realistic FOV)
-    this.updateCamera(state, deltaSec);
+    const cameraMoved = this.updateCamera(state, deltaSec);
 
-    // 6. Render frame
+    // 6. On-demand Render: render immediately while animating/moving/changing, 0 GPU idle when static!
+    let ballSig = '';
+    for (let i = 0; i < state.balls.length; i++) {
+      const b = state.balls[i];
+      ballSig += `${b.id}:${b.x.toFixed(4)},${b.z.toFixed(4)},${b.pocketed ? b.dropProgress.toFixed(2) : 0}|`;
+    }
+    const sig =
+      `${ballSig}#${state.aimAngle.toFixed(5)}#${state.cameraMode}#${this.standingOrbitYaw.toFixed(4)}` +
+      `#${state.profile.heightCm},${state.profile.eyeHeightAboveCueCm},${state.profile.eyeDistanceBehindCueBallCm},${state.profile.eyeLateralOffsetMm},${state.profile.fovDeg},${state.profile.shaftType},${state.profile.showMeaslesDots}` +
+      `#${state.tipX.toFixed(2)},${state.tipY.toFixed(2)},${state.elevationDeg},${state.cuePullback.toFixed(4)}` +
+      `#${state.cueVisible},${state.showGhostBall},${state.showThrowLine},${state.showCueAimLine},${state.editMode}` +
+      `#${state.aimAnalysis?.targetPocket.id ?? ''},${state.aimAnalysis?.targetBall.id ?? ''},${state.blindEvaluation?.diagnosis ?? ''}` +
+      `#${state.lastShotEvents?.cuePath.length ?? 0}`;
+
+    const needsRender =
+      this.forceRender ||
+      state.isSimulating ||
+      cameraMoved ||
+      sig !== this.lastRenderSig;
+
+    if (!needsRender) return;
+
+    this.lastRenderSig = sig;
+    this.forceRender = false;
+    this.renderer.shadowMap.needsUpdate = true;
     this.renderer.render(this.scene, this.camera);
   }
 
-  private updateCamera(state: SceneRenderState, deltaSec: number): void {
+  private updateCamera(state: SceneRenderState, deltaSec: number): boolean {
     const cue = state.balls.find((b) => b.id === 0) ?? { x: -0.4, z: 0 };
     const dx = Math.cos(state.aimAngle);
     const dz = Math.sin(state.aimAngle);
@@ -619,7 +690,6 @@ export class SceneManager {
     let targetFov = state.profile.fovDeg;
 
     if (state.cameraMode === 'queue') {
-      // Exact First-Person over-the-cue view with user's eye height, head distance, and lateral eye offset
       const eyeDist = state.profile.eyeDistanceBehindCueBallCm / 100;
       const eyeH = BALL_RADIUS + state.profile.eyeHeightAboveCueCm / 100;
       const latOffset = state.profile.eyeLateralOffsetMm / 1000;
@@ -630,7 +700,6 @@ export class SceneManager {
         cue.z - dz * eyeDist + rz * latOffset
       );
 
-      // Look straight down the shot line through the cue ball toward the target object ball
       const lookAhead = state.aimAnalysis
         ? Math.max(0.55, state.aimAnalysis.distanceCueToGhostM)
         : 1.1;
@@ -640,7 +709,6 @@ export class SceneManager {
         cue.z + dz * lookAhead
       );
     } else if (state.cameraMode === 'standing') {
-      // Pre-shot standing height computed directly from player's body height (default 185 cm)
       const standH = standingEyeHeightAboveSlate(state.profile.heightCm);
       const standAngle = state.aimAngle + this.standingOrbitYaw;
       const sdx = Math.cos(standAngle);
@@ -657,21 +725,19 @@ export class SceneManager {
       targetLook.set(focusX, BALL_RADIUS, focusZ);
       targetFov = Math.max(44, state.profile.fovDeg + 4);
     } else if (state.cameraMode === 'topdown') {
-      // Clean full-table top-down view adapted for both portrait smartphones & landscape MacBooks
       const aspect = this.camera.aspect || 1.5;
       targetFov = 36;
       const vFovRad = (targetFov * Math.PI) / 180;
-      const padL = this.tableGeometry.length + 0.42;
-      const padW = this.tableGeometry.width + 0.42;
+      const padL = this.tableGeometry.length + 0.56;
+      const padW = this.tableGeometry.width + 0.56;
 
       const distForHeight = padW / (2 * Math.tan(vFovRad / 2));
       const distForWidth = padL / (2 * Math.tan(vFovRad / 2) * aspect);
-      const height = Math.max(distForHeight, distForWidth) * 1.06;
+      const height = Math.max(distForHeight, distForWidth) * 1.08;
 
       targetPos.set(0, height, 0.001);
       targetLook.set(0, 0, 0);
     } else {
-      // 'pocket' reverse view: behind target pocket looking straight back over object ball toward cue ball
       const pocket = state.aimAnalysis?.targetPocket ?? this.tableGeometry.pockets[2];
       const obj = state.aimAnalysis?.targetBall ?? { x: 0.2, z: 0 };
       const vx = pocket.aimX - obj.x;
@@ -689,23 +755,41 @@ export class SceneManager {
       targetFov = 42;
     }
 
-    if (Math.abs(this.camera.fov - targetFov) > 0.05) {
-      this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, deltaSec * 10);
+    let moved = false;
+
+    if (Math.abs(this.camera.fov - targetFov) > 0.08) {
+      this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, deltaSec * 12);
       this.camera.updateProjectionMatrix();
+      moved = true;
+    } else if (this.camera.fov !== targetFov) {
+      this.camera.fov = targetFov;
+      this.camera.updateProjectionMatrix();
+      moved = true;
     }
 
     if (!this.cameraInitialized) {
       this.currentCamPos.copy(targetPos);
       this.currentCamLook.copy(targetLook);
       this.cameraInitialized = true;
+      moved = true;
     } else {
-      const lerpAlpha = 1 - Math.exp(-Math.min(deltaSec, 0.1) * 11);
-      this.currentCamPos.lerp(targetPos, lerpAlpha);
-      this.currentCamLook.lerp(targetLook, lerpAlpha);
+      const posDist = this.currentCamPos.distanceTo(targetPos);
+      const lookDist = this.currentCamLook.distanceTo(targetLook);
+      if (posDist > 0.0012 || lookDist > 0.0012) {
+        const lerpAlpha = 1 - Math.exp(-Math.min(deltaSec, 0.1) * 14);
+        this.currentCamPos.lerp(targetPos, lerpAlpha);
+        this.currentCamLook.lerp(targetLook, lerpAlpha);
+        moved = true;
+      } else if (posDist > 0 || lookDist > 0) {
+        this.currentCamPos.copy(targetPos);
+        this.currentCamLook.copy(targetLook);
+        moved = true;
+      }
     }
 
     this.camera.position.copy(this.currentCamPos);
     this.camera.lookAt(this.currentCamLook);
+    return moved;
   }
 
   private getNDC(e: PointerEvent): THREE.Vector2 {
@@ -809,6 +893,7 @@ export class SceneManager {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+    this.forceRender = true;
   }
 
   public dispose(): void {

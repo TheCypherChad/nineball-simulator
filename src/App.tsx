@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import {
   AimingSystem,
+  BALL_COLORS,
   BALL_RADIUS,
   CameraMode,
   PlayerProfile,
@@ -48,8 +49,10 @@ import {
   BUILTIN_DRILLS,
   createFullNineBallRack,
   DrillDefinition,
+  DrillSequenceStep,
   generateRandomShot,
   instantiateDrillBalls,
+  instantiateNormalizedBalls,
   instantiatePositionZone,
   PositionZoneWorld,
   RandomShotFilter,
@@ -104,6 +107,9 @@ export function App() {
   const [activeDrillId, setActiveDrillId] = useState<string | null>(
     BUILTIN_DRILLS[0].id
   );
+  const [sequenceSteps, setSequenceSteps] = useState<DrillSequenceStep[] | null>(null);
+  const [sequenceIndex, setSequenceIndex] = useState(0);
+  const [sequenceCompleted, setSequenceCompleted] = useState<number[]>([]);
   const [randomFilter, setRandomFilter] = useState<RandomShotFilter>('all');
   const [activeTip, setActiveTip] = useState<string>(BUILTIN_DRILLS[0].tip);
   const [balls, setBalls] = useState<BallState[]>(() =>
@@ -155,6 +161,18 @@ export function App() {
   const lastReplayRef = useRef<SavedReplay | null>(null);
   const manualPullbackRef = useRef(0); // 0 .. 0.28 m live pullback from PullStrokeControl
   const shotEventsRef = useRef<ShotEvents | null>(null);
+  const sequenceTimerRef = useRef<number | null>(null);
+  const sequenceRef = useRef<{
+    steps: DrillSequenceStep[] | null;
+    index: number;
+    tableGeometry: typeof tableGeometry;
+    trainingMode: TrainingMode;
+  }>({
+    steps: null,
+    index: 0,
+    tableGeometry,
+    trainingMode: 'learn',
+  });
   const strokeAnimRef = useRef<{
     phase: 'idle' | 'pullback' | 'forward';
     progress: number;
@@ -168,6 +186,20 @@ export function App() {
     blindEval: BlindEvaluation | null;
     positionZone: PositionZoneWorld | null;
   } | null>(null);
+
+  sequenceRef.current = {
+    steps: sequenceSteps,
+    index: sequenceIndex,
+    tableGeometry,
+    trainingMode,
+  };
+
+  const clearSequenceTimer = useCallback(() => {
+    if (sequenceTimerRef.current !== null) {
+      window.clearTimeout(sequenceTimerRef.current);
+      sequenceTimerRef.current = null;
+    }
+  }, []);
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -294,6 +326,50 @@ export function App() {
     },
     [profile.shaftType]
   );
+
+  // Load a specific step (e.g. Ball 1..6) of a sequential course drill (cue ball always back on exact start spot!)
+  const loadSequenceStep = useCallback(
+    (
+      steps: DrillSequenceStep[],
+      idx: number,
+      tGeom: typeof tableGeometry,
+      mode: TrainingMode
+    ) => {
+      clearSequenceTimer();
+      const clampedIdx = Math.max(0, Math.min(steps.length - 1, idx));
+      const step = steps[clampedIdx];
+      simRunningRef.current = false;
+      isReplayRunRef.current = false;
+      timeScaleRef.current = 1.0;
+      strokeAnimRef.current.phase = 'idle';
+
+      const spawned = instantiateNormalizedBalls(step.balls, tGeom);
+      ballsRef.current = spawned;
+      setBalls(cloneBalls(spawned));
+      setResetSnapshot(cloneBalls(spawned));
+      setSequenceIndex(clampedIdx);
+      setActiveTip(step.tip);
+      setLockedPocketId(step.targetPocketId);
+      setPreferredBallId(step.targetBallId);
+      setIsSimulating(false);
+      setIsReplaying(false);
+      setBlindEval(null);
+      setLastShotEvents(null);
+      setEditMode(false);
+
+      orientAimTowardTarget(
+        spawned,
+        tGeom,
+        step.targetBallId,
+        step.targetPocketId,
+        mode
+      );
+    },
+    [clearSequenceTimer, orientAimTowardTarget]
+  );
+
+  const loadSequenceStepRef = useRef(loadSequenceStep);
+  loadSequenceStepRef.current = loadSequenceStep;
 
   // Initialize from URL hash share link or default drill
   useEffect(() => {
@@ -524,7 +600,7 @@ export function App() {
     let frameId = 0;
 
     const loop = (now: number) => {
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      const dt = Math.min(0.25, (now - lastTime) / 1000);
       lastTime = now;
       const rs = renderStateRef.current;
 
@@ -655,7 +731,73 @@ export function App() {
                 Math.hypot(finalCue!.x - zone!.x, finalCue!.z - zone!.z) <=
                   zone!.radius;
 
-              if (finishedEvents.cueScratched) {
+              const seq = sequenceRef.current;
+              if (seq.steps && seq.steps.length > 0) {
+                const currentIdx = seq.index;
+                const currentStep = seq.steps[currentIdx];
+                if (pottedTarget) {
+                  setSequenceCompleted((prev) =>
+                    prev.includes(currentIdx) ? prev : [...prev, currentIdx]
+                  );
+                  const nextIdx = currentIdx + 1;
+                  if (nextIdx < seq.steps.length) {
+                    const nextStep = seq.steps[nextIdx];
+                    showToast(
+                      `Kugel ${currentStep.targetBallId} versenkt! Weiter zu Kugel ${nextStep.targetBallId} (Weiße zurück am Start).`
+                    );
+                    clearSequenceTimer();
+                    sequenceTimerRef.current = window.setTimeout(() => {
+                      sequenceTimerRef.current = null;
+                      const latest = sequenceRef.current;
+                      if (latest.steps) {
+                        loadSequenceStepRef.current(
+                          latest.steps,
+                          nextIdx,
+                          latest.tableGeometry,
+                          latest.trainingMode
+                        );
+                      }
+                    }, 950);
+                  } else {
+                    showToast(
+                      'SVB-Parcours 6/6 komplett geschafft! Weiße zurück am Start (Kugel 1).'
+                    );
+                    clearSequenceTimer();
+                    sequenceTimerRef.current = window.setTimeout(() => {
+                      sequenceTimerRef.current = null;
+                      const latest = sequenceRef.current;
+                      if (latest.steps) {
+                        setSequenceCompleted([]);
+                        loadSequenceStepRef.current(
+                          latest.steps,
+                          0,
+                          latest.tableGeometry,
+                          latest.trainingMode
+                        );
+                      }
+                    }, 1800);
+                  }
+                } else {
+                  showToast(
+                    finishedEvents.cueScratched
+                      ? `Foul! Weiße automatisch zurück am Start für Kugel ${currentStep.targetBallId}.`
+                      : `Daneben – Weiße automatisch zurück am Start für Kugel ${currentStep.targetBallId}!`
+                  );
+                  clearSequenceTimer();
+                  sequenceTimerRef.current = window.setTimeout(() => {
+                    sequenceTimerRef.current = null;
+                    const latest = sequenceRef.current;
+                    if (latest.steps) {
+                      loadSequenceStepRef.current(
+                        latest.steps,
+                        currentIdx,
+                        latest.tableGeometry,
+                        latest.trainingMode
+                      );
+                    }
+                  }, 1150);
+                }
+              } else if (finishedEvents.cueScratched) {
                 showToast('Foul! Die Weiße ist gefallen – Taste R für Reset.');
               } else if (pottedTarget && landedInZone) {
                 showToast('Sauber versenkt + perfekte 9-Ball-Ablage in der Zielzone!');
@@ -796,6 +938,7 @@ export function App() {
 
   // 0.25x Slow-Motion Replay of the exact last shot!
   const handleSlowMoReplay = useCallback(() => {
+    clearSequenceTimer();
     const saved = lastReplayRef.current;
     if (!saved || isSimulating || editMode) return;
 
@@ -832,7 +975,7 @@ export function App() {
     strikeCueBall(cue, saved.shot);
     simRunningRef.current = true;
     showToast('0,25× Zeitlupe – du kannst währenddessen die Kamera wechseln!');
-  }, [isSimulating, editMode, showToast]);
+  }, [clearSequenceTimer, isSimulating, editMode, showToast]);
 
   // Reveal Blind Aim without shooting
   const handleRevealBlind = useCallback(() => {
@@ -864,6 +1007,7 @@ export function App() {
 
   // Reset Shot to exact starting positions (key R)
   const handleResetShot = useCallback(() => {
+    clearSequenceTimer();
     simRunningRef.current = false;
     isReplayRunRef.current = false;
     timeScaleRef.current = 1.0;
@@ -885,6 +1029,7 @@ export function App() {
       );
     }
   }, [
+    clearSequenceTimer,
     resetSnapshot,
     trainingMode,
     orientAimTowardTarget,
@@ -896,6 +1041,10 @@ export function App() {
   // Generate Random Training Shot (key N / Zufall button)
   const handleGenerateRandomShot = useCallback(
     (filterOverride?: RandomShotFilter) => {
+      clearSequenceTimer();
+      setSequenceSteps(null);
+      setSequenceIndex(0);
+      setSequenceCompleted([]);
       const f = filterOverride ?? randomFilter;
       simRunningRef.current = false;
       isReplayRunRef.current = false;
@@ -930,35 +1079,57 @@ export function App() {
       );
       showToast(generated.tip);
     },
-    [randomFilter, tableGeometry, orientAimTowardTarget, trainingMode, showToast]
+    [
+      clearSequenceTimer,
+      randomFilter,
+      tableGeometry,
+      orientAimTowardTarget,
+      trainingMode,
+      showToast,
+    ]
   );
 
   // Load Drill
   const handleSelectDrill = useCallback(
     (drill: DrillDefinition) => {
+      clearSequenceTimer();
       simRunningRef.current = false;
       isReplayRunRef.current = false;
       timeScaleRef.current = 1.0;
       strokeAnimRef.current.phase = 'idle';
+      setActiveDrillId(drill.id);
+      setPositionZone(instantiatePositionZone(drill.positionZone, tableGeometry));
+      setShotSpeed(drill.recommendedSpeed);
+      setTipX(0);
+      setTipY(0);
+      setHasReplay(false);
+      sceneRef.current?.resetStandingOrbit();
+
+      if (drill.sequenceSteps && drill.sequenceSteps.length > 0) {
+        setSequenceSteps(drill.sequenceSteps);
+        setSequenceCompleted([]);
+        loadSequenceStep(drill.sequenceSteps, 0, tableGeometry, trainingMode);
+        showToast(
+          'SVB-Parcours gestartet: Immer 1 Kugel (1→6), Weiße legt sich nach jedem Stoß automatisch zurück!'
+        );
+        return;
+      }
+
+      setSequenceSteps(null);
+      setSequenceIndex(0);
+      setSequenceCompleted([]);
       const spawned = instantiateDrillBalls(drill, tableGeometry);
       ballsRef.current = spawned;
       setBalls(spawned);
       setResetSnapshot(cloneBalls(spawned));
-      setPositionZone(instantiatePositionZone(drill.positionZone, tableGeometry));
-      setActiveDrillId(drill.id);
       setActiveTip(drill.tip);
       setLockedPocketId(drill.targetPocketId);
       setPreferredBallId(drill.targetBallId);
-      setShotSpeed(drill.recommendedSpeed);
-      setTipX(0);
-      setTipY(0);
       setIsSimulating(false);
       setIsReplaying(false);
-      setHasReplay(false);
       setBlindEval(null);
       setLastShotEvents(null);
       setEditMode(false);
-      sceneRef.current?.resetStandingOrbit();
       orientAimTowardTarget(
         spawned,
         tableGeometry,
@@ -967,10 +1138,21 @@ export function App() {
         trainingMode
       );
     },
-    [tableGeometry, orientAimTowardTarget, trainingMode]
+    [
+      clearSequenceTimer,
+      tableGeometry,
+      loadSequenceStep,
+      orientAimTowardTarget,
+      trainingMode,
+      showToast,
+    ]
   );
 
   const handleLoadFullRack = useCallback(() => {
+    clearSequenceTimer();
+    setSequenceSteps(null);
+    setSequenceIndex(0);
+    setSequenceCompleted([]);
     simRunningRef.current = false;
     isReplayRunRef.current = false;
     timeScaleRef.current = 1.0;
@@ -994,7 +1176,7 @@ export function App() {
     setLastShotEvents(null);
     setEditMode(false);
     setAimAngle(0);
-  }, [tableGeometry]);
+  }, [clearSequenceTimer, tableGeometry]);
 
   const handleSaveCustomDrill = useCallback(
     (name: string) => {
@@ -1387,6 +1569,63 @@ export function App() {
                   </button>
                 </div>
               )}
+            </div>
+          </div>
+        )}
+
+        {/* SEQUENTIAL DRILL BAR (e.g. SVB 1 -> 6 Single-Ball Course with Auto Cue-Reset) */}
+        {sequenceSteps && !editMode && (
+          <div className="flex justify-center">
+            <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 px-3 py-1 rounded-full bg-slate-950/85 border border-emerald-500/40 backdrop-blur-md shadow-xl text-[11px]">
+              <span className="font-bold text-emerald-300">
+                Parcours {sequenceIndex + 1}/{sequenceSteps.length}
+              </span>
+              <span className="text-slate-600">·</span>
+              <div className="flex items-center gap-1">
+                {sequenceSteps.map((step, idx) => {
+                  const isActive = idx === sequenceIndex;
+                  const isDone = sequenceCompleted.includes(idx);
+                  const ballCol = BALL_COLORS[step.targetBallId]?.color ?? '#facc15';
+                  return (
+                    <button
+                      key={step.targetBallId}
+                      type="button"
+                      disabled={isSimulating}
+                      onClick={() =>
+                        loadSequenceStep(
+                          sequenceSteps,
+                          idx,
+                          tableGeometry,
+                          trainingMode
+                        )
+                      }
+                      title={`${step.label} – klicken um direkt zu Kugel ${step.targetBallId} zu springen`}
+                      className={`relative w-6 h-6 rounded-full text-[11px] font-extrabold flex items-center justify-center transition border-2 ${
+                        isActive
+                          ? 'scale-110 border-white shadow-[0_0_10px_rgba(255,255,255,0.65)] text-slate-950'
+                          : isDone
+                            ? 'border-emerald-400 opacity-90 text-slate-950'
+                            : 'border-slate-700 opacity-60 hover:opacity-100 text-slate-950'
+                      }`}
+                      style={{
+                        backgroundColor: ballCol,
+                        color:
+                          step.targetBallId === 1 || step.targetBallId === 9
+                            ? '#0f172a'
+                            : '#ffffff',
+                      }}
+                    >
+                      {step.targetBallId}
+                      {isDone && (
+                        <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 border border-slate-950" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+              <span className="hidden sm:inline text-slate-400 ml-0.5">
+                {sequenceSteps[sequenceIndex]?.label}
+              </span>
             </div>
           </div>
         )}

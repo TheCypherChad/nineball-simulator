@@ -22,6 +22,14 @@ export interface PositionZoneWorld {
   label?: string;
 }
 
+export interface DrillSequenceStep {
+  label: string;
+  tip: string;
+  targetBallId: number;
+  targetPocketId: PocketId;
+  balls: NormalizedBallPlacement[];
+}
+
 export interface DrillDefinition {
   id: string;
   name: string;
@@ -34,6 +42,7 @@ export interface DrillDefinition {
   recommendedSpeed: number; // m/s
   balls: NormalizedBallPlacement[];
   positionZone?: NormalizedPositionZone;
+  sequenceSteps?: DrillSequenceStep[];
   isCustom?: boolean;
 }
 
@@ -67,23 +76,80 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
   },
   {
     id: 'svb-video-arc',
-    name: 'SVB Video-Drill: 6-Kugel-Winkelbogen (1°–52°)',
+    name: 'SVB Video-Parcours: Kugel 1→6 nacheinander (1°–52°)',
     category: 'Schnitt',
     difficulty: 'Mittel',
     description:
-      'Der komplette Drill aus „SVB Aiming Simplified!“: 6 Kugeln (1→6) von fast gerade bis steil in dasselbe Eckloch. Klicke jede Kugel 1–6 direkt an!',
-    tip: 'SVB-Routine: 1–2 (<10° Mitte→Kontaktpunkt) · 3–4 (~20–31° Mitte→Außenkante) · 5 (~38° Innenkante→Außenkante) · 6 (>40° Weißen-Kante).',
+      'Serien-Modus wie im Video: Immer nur 1 Kugel sichtbar (1→6). Nach jedem Stoß legt sich die Weiße automatisch an den Start zurück – bei Treffer kommt direkt die nächste Kugel!',
+    tip: 'Kugel 1/6 (~1°): SVB Stufe 1 – Queue-Mitte direkt auf den blauen Kontaktpunkt.',
     targetPocketId: 'TR',
     targetBallId: 1,
     recommendedSpeed: 2.0,
     balls: [
       { id: 0, nx: -0.44, nz: 0.24 },
       { id: 1, nx: 0.18, nz: -0.32 },
-      { id: 2, nx: 0.26, nz: -0.23 },
-      { id: 3, nx: 0.34, nz: -0.14 },
-      { id: 4, nx: 0.41, nz: -0.05 },
-      { id: 5, nx: 0.475, nz: 0.03 },
-      { id: 6, nx: 0.55, nz: 0.18 },
+    ],
+    sequenceSteps: [
+      {
+        label: '1 · Gerade (~1°)',
+        tip: 'Kugel 1/6 (~1°): SVB Stufe 1 – Queue-Mitte exakt auf den blauen Kontaktpunkt.',
+        targetBallId: 1,
+        targetPocketId: 'TR',
+        balls: [
+          { id: 0, nx: -0.44, nz: 0.24 },
+          { id: 1, nx: 0.18, nz: -0.32 },
+        ],
+      },
+      {
+        label: '2 · Klein (~10°)',
+        tip: 'Kugel 2/6 (~10°): SVB Stufe 1 (<10°) – Kontaktpunkt holen (Taste 5), runter, kurz stoppen, stoßen.',
+        targetBallId: 2,
+        targetPocketId: 'TR',
+        balls: [
+          { id: 0, nx: -0.44, nz: 0.24 },
+          { id: 2, nx: 0.26, nz: -0.23 },
+        ],
+      },
+      {
+        label: '3 · Mittel (~21°)',
+        tip: 'Kugel 3/6 (~21°): SVB Stufe 2 – Rechte Ferrule-Kante bündig an die rechte Außenkante (oder leicht voller als Mitte→Kante).',
+        targetBallId: 3,
+        targetPocketId: 'TR',
+        balls: [
+          { id: 0, nx: -0.44, nz: 0.24 },
+          { id: 3, nx: 0.34, nz: -0.14 },
+        ],
+      },
+      {
+        label: '4 · Halber Ball (~31°)',
+        tip: 'Kugel 4/6 (~31°): SVB Stufe 2 (Klassiker) – Queue-Mitte direkt auf die rechte Außenkante der 4!',
+        targetBallId: 4,
+        targetPocketId: 'TR',
+        balls: [
+          { id: 0, nx: -0.44, nz: 0.24 },
+          { id: 4, nx: 0.41, nz: -0.05 },
+        ],
+      },
+      {
+        label: '5 · Steil (~38°)',
+        tip: 'Kugel 5/6 (~38°): SVB Stufe 3 – Linke Ferrule-Kante bündig an die rechte Außenkante der 5!',
+        targetBallId: 5,
+        targetPocketId: 'TR',
+        balls: [
+          { id: 0, nx: -0.44, nz: 0.24 },
+          { id: 5, nx: 0.47, nz: 0.025 },
+        ],
+      },
+      {
+        label: '6 · Dünn (~52°)',
+        tip: 'Kugel 6/6 (~52°): Über SVB-Grenze (>38°) – automatischer Wechsel auf die pinke Innenkante der Weißen!',
+        targetBallId: 6,
+        targetPocketId: 'TR',
+        balls: [
+          { id: 0, nx: -0.44, nz: 0.24 },
+          { id: 6, nx: 0.55, nz: 0.18 },
+        ],
+      },
     ],
   },
   {
@@ -260,17 +326,28 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
   },
 ];
 
-export function instantiateDrillBalls(
-  drill: DrillDefinition,
+export function instantiateNormalizedBalls(
+  placements: NormalizedBallPlacement[],
   table: TableGeometry
 ): BallState[] {
   const margin = BALL_RADIUS * 1.45;
   const maxX = table.halfL - margin;
   const maxZ = table.halfW - margin;
 
-  return drill.balls.map((bp) =>
+  return placements.map((bp) =>
     createBall(bp.id, bp.nx * maxX, bp.nz * maxZ)
   );
+}
+
+export function instantiateDrillBalls(
+  drill: DrillDefinition,
+  table: TableGeometry
+): BallState[] {
+  const placements =
+    drill.sequenceSteps && drill.sequenceSteps.length > 0
+      ? drill.sequenceSteps[0].balls
+      : drill.balls;
+  return instantiateNormalizedBalls(placements, table);
 }
 
 export function instantiatePositionZone(

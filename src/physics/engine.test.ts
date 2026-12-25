@@ -9,7 +9,11 @@ import {
   computeSvbShaftAim,
   evaluateBlindAim,
 } from '../aiming/aiming';
-import { BUILTIN_DRILLS, instantiateDrillBalls } from '../drills/drills';
+import {
+  BUILTIN_DRILLS,
+  instantiateDrillBalls,
+  instantiateNormalizedBalls,
+} from '../drills/drills';
 
 describe('3D Pool Physics Engine', () => {
   const table7 = buildTableGeometry('7ft', 'standard');
@@ -285,7 +289,7 @@ describe('3D Pool Physics Engine', () => {
     expect(i50.shortCue).toContain('Weiße-Kante');
   });
 
-  it('pockets all 4 SVB Simplified video drills (including all 6 balls of the arc drill) cleanly on 7ft Brunswick table', () => {
+  it('pockets all 4 SVB Simplified video drills (including all 6 sequential single-ball steps) cleanly on 7ft Brunswick table', () => {
     const brunswick7 = buildTableGeometry('7ft', 'brunswick');
     const svbIds = [
       'svb-stage-1-low',
@@ -296,10 +300,31 @@ describe('3D Pool Physics Engine', () => {
     for (const id of svbIds) {
       const drill = BUILTIN_DRILLS.find((d) => d.id === id);
       expect(drill).toBeDefined();
-      const balls = instantiateDrillBalls(drill!, brunswick7);
-      const pocket = brunswick7.pockets.find((p) => p.id === drill!.targetPocketId)!;
-      const objectBalls = balls.filter((b) => b.id > 0);
-      for (const ob of objectBalls) {
+
+      const stepSets =
+        drill!.sequenceSteps && drill!.sequenceSteps.length > 0
+          ? drill!.sequenceSteps.map((s) => ({
+              balls: instantiateNormalizedBalls(s.balls, brunswick7),
+              pocketId: s.targetPocketId,
+              targetBallId: s.targetBallId,
+            }))
+          : [
+              {
+                balls: instantiateDrillBalls(drill!, brunswick7),
+                pocketId: drill!.targetPocketId,
+                targetBallId: drill!.targetBallId,
+              },
+            ];
+
+      if (id === 'svb-video-arc') {
+        expect(stepSets.length).toBe(6);
+      }
+
+      for (const step of stepSets) {
+        // Every sequential step must have ONLY cue ball + 1 active object ball!
+        expect(step.balls.length).toBe(2);
+        const pocket = brunswick7.pockets.find((p) => p.id === step.pocketId)!;
+        const ob = step.balls.find((b) => b.id === step.targetBallId)!;
         const shotOpts = {
           speed: drill!.recommendedSpeed,
           tipX: 0,
@@ -309,10 +334,10 @@ describe('3D Pool Physics Engine', () => {
           enableThrow: true,
           enableSquirt: true,
         };
-        const analysis = computeAimAnalysis(balls, brunswick7, ob, pocket, shotOpts)!;
+        const analysis = computeAimAnalysis(step.balls, brunswick7, ob, pocket, shotOpts)!;
         expect(analysis).not.toBeNull();
         const sim = simulateShotHeadless(
-          balls,
+          step.balls,
           brunswick7,
           { ...shotOpts, aimAngle: analysis.compensatedAimAngle },
           ob.id

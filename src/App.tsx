@@ -65,6 +65,7 @@ import {
   instantiateDrillBalls,
   instantiateNormalizedBalls,
   instantiatePositionZone,
+  POCKET_DISPLAY_LABELS,
   PositionZoneWorld,
   RandomShotFilter,
   transformCourseForCorner,
@@ -128,6 +129,7 @@ export function App() {
   const [quizGuess, setQuizGuess] = useState<SvbStageNumber | null>(null);
   const [quizStats, setQuizStats] = useState({ total: 0, correct: 0, streak: 0 });
   const lastQuizStageRef = useRef<SvbStageNumber | null>(null);
+  const lastQuizSideRef = useRef<'left' | 'right'>('right');
   const [aimZoom, setAimZoom] = useState(false);
   const [angleLabOpen, setAngleLabOpen] = useState(false);
   const [angleLabDeg, setAngleLabDeg] = useState(28);
@@ -581,7 +583,7 @@ export function App() {
         setLockedPocketId(pid);
         setBlindEval(null);
         setLastShotEvents(null);
-        showToast(`Target pocket: ${pid}`);
+        showToast(`Target pocket: ${POCKET_DISPLAY_LABELS[pid]}`);
       },
       onSelectBall: (bid) => {
         setPreferredBallId(bid);
@@ -1202,13 +1204,21 @@ export function App() {
     timeScaleRef.current = 1.0;
     strokeAnimRef.current.phase = 'idle';
 
-    // Pick balanced random SVB stage 1..6, avoiding immediate repeat
+    // Pick balanced random SVB stage 1..6, avoiding immediate repeat, and alternate Left/Right cuts!
     const stages: SvbStageNumber[] = [1, 2, 3, 4, 5, 6];
     const pool = stages.filter((s) => s !== lastQuizStageRef.current);
     const chosenStage = pool[Math.floor(Math.random() * pool.length)];
     lastQuizStageRef.current = chosenStage;
+    const nextSide: 'left' | 'right' =
+      lastQuizSideRef.current === 'left' ? 'right' : 'left';
+    lastQuizSideRef.current = nextSide;
 
-    const generated = generateStageShot(tableGeometry, chosenStage);
+    const generated = generateStageShot(
+      tableGeometry,
+      chosenStage,
+      undefined,
+      nextSide
+    );
     ballsRef.current = generated.balls;
     setBalls(cloneBalls(generated.balls));
     setResetSnapshot(cloneBalls(generated.balls));
@@ -1490,10 +1500,10 @@ export function App() {
       const transformed = transformCourseForCorner(courseDrill.sequenceSteps, corner);
       setSequenceSteps(transformed);
       setSequenceCompleted([]);
-      setSequenceTitle(`Course (${corner})`);
+      setSequenceTitle(`Course · ${POCKET_DISPLAY_LABELS[corner]}`);
       loadSequenceStep(transformed, sequenceIndex, tableGeometry, trainingMode);
       const cutLabel = corner === 'BR' || corner === 'TL' ? 'Right Cuts' : 'Left Cuts';
-      showToast(`6-Stage Course mirrored to ${corner} (${cutLabel})!`);
+      showToast(`6-Stage Course switched to ${POCKET_DISPLAY_LABELS[corner]} (${cutLabel})!`);
     },
     [loadSequenceStep, sequenceIndex, tableGeometry, trainingMode, showToast]
   );
@@ -2025,21 +2035,21 @@ export function App() {
                 <span>{angleLabSide === 'left' ? 'Left Cut' : 'Right Cut'}</span>
               </button>
               <div className="flex items-center rounded-full bg-slate-900 border border-slate-700 p-0.5">
-                {(['TR', 'BR', 'TL', 'BL'] as CornerPocketId[]).map((cid) => (
+                {CORNER_POCKET_META.map((c) => (
                   <button
-                    key={cid}
+                    key={c.id}
                     type="button"
                     onClick={() => {
-                      setAngleLabCorner(cid);
-                      applyAngleLab(cid, angleLabDeg, angleLabSide);
+                      setAngleLabCorner(c.id);
+                      applyAngleLab(c.id, angleLabDeg, angleLabSide);
                     }}
-                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold transition ${
-                      angleLabCorner === cid
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold transition ${
+                      angleLabCorner === c.id
                         ? 'bg-orange-400 text-slate-950'
                         : 'text-slate-400 hover:text-white'
                     }`}
                   >
-                    {cid}
+                    {c.shortLabel}
                   </button>
                 ))}
               </div>

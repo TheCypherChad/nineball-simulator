@@ -29,6 +29,7 @@ import {
 } from '../physics/constants';
 import {
   DrillDefinition,
+  POCKET_DISPLAY_LABELS,
   RANDOM_FILTER_LABELS,
   RandomShotFilter,
 } from '../drills/drills';
@@ -411,7 +412,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                       <div>
                         <div className="text-xs font-semibold text-white">{d.name}</div>
                         <div className="text-[11px] text-slate-400">
-                          {d.balls.length} balls · Target pocket {d.targetPocketId}
+                          {d.balls.length} balls · {POCKET_DISPLAY_LABELS[d.targetPocketId]}
                         </div>
                       </div>
                       <button

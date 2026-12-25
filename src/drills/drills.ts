@@ -537,7 +537,8 @@ export function createFullNineBallRack(table: TableGeometry): BallState[] {
 export function generateStageShot(
   table: TableGeometry,
   stage: SvbStageNumber,
-  ballIdOverride?: number
+  ballIdOverride?: number,
+  cutSideOverride?: 'left' | 'right'
 ): {
   balls: BallState[];
   normalizedBalls: NormalizedBallPlacement[];
@@ -558,14 +559,14 @@ export function generateStageShot(
   const verifyOpts = {
     speed: 2.0,
     tipX: 0,
-    tipY: stage === 1 ? -0.25 : 0, // Slight stun on straight shots to prevent scratch
+    tipY: stage === 1 ? -0.45 : 0, // Clean stun on straight shots to prevent scratch
     elevationDeg: 2,
     shaftType: 'wood' as const,
     enableThrow: true,
     enableSquirt: true,
   };
 
-  for (let attempt = 0; attempt < 90; attempt++) {
+  for (let attempt = 0; attempt < 110; attempt++) {
     const pocket = cornerPockets[Math.floor(Math.random() * cornerPockets.length)];
 
     // Place object ball 28%..62% away from the target corner pocket along a natural approach angle
@@ -591,7 +592,14 @@ export function generateStageShot(
     if (Math.abs(gx) > maxX || Math.abs(gz) > maxZ) continue;
 
     const cutDeg = meta.minDeg + Math.random() * (meta.maxDeg - meta.minDeg);
-    const cutSign = Math.random() > 0.5 ? 1 : -1;
+    const cutSign =
+      cutSideOverride === 'left'
+        ? 1
+        : cutSideOverride === 'right'
+          ? -1
+          : Math.random() > 0.5
+            ? 1
+            : -1;
     const cutRad = (cutSign * cutDeg * Math.PI) / 180;
 
     const backX = -(ux * Math.cos(cutRad) - uz * Math.sin(cutRad));
@@ -613,6 +621,13 @@ export function generateStageShot(
       verifyOpts
     );
     if (!analysis || analysis.svb.stage !== stage) continue;
+    if (
+      cutSideOverride &&
+      stage >= 2 &&
+      analysis.fraction.cutDirection !== cutSideOverride
+    ) {
+      continue;
+    }
 
     const sim = simulateShotHeadless(
       candidateBalls,
@@ -639,16 +654,22 @@ export function generateStageShot(
     }
   }
 
-  // Deterministic fallback from the verified 6-step Parcours (guaranteed pottable & exact stage)
+  // Deterministic fallback from the verified 6-step Course (guaranteed pottable & exact stage)
   const parcours = BUILTIN_DRILLS.find((d) => d.id === 'svb-video-arc')!;
   const fallbackStep = parcours.sequenceSteps![stage - 1];
-  const mirrorZ = Math.random() > 0.5 ? -1 : 1;
+  const wantRight =
+    cutSideOverride === 'right'
+      ? true
+      : cutSideOverride === 'left'
+        ? false
+        : Math.random() > 0.5;
+  const mirrorZ = wantRight ? -1 : 1;
   const fallbackPlacements: NormalizedBallPlacement[] = fallbackStep.balls.map((bp) => ({
     id: bp.id === 0 ? 0 : ballId,
     nx: bp.nx,
     nz: bp.nz * mirrorZ,
   }));
-  const fallbackPocketId: PocketId = mirrorZ < 0 ? 'BR' : 'TR';
+  const fallbackPocketId: PocketId = wantRight ? 'BR' : 'TR';
   const balls = instantiateNormalizedBalls(fallbackPlacements, table);
   return {
     balls,
@@ -656,13 +677,13 @@ export function generateStageShot(
     targetPocketId: fallbackPocketId,
     targetBallId: ballId,
     cutAngleDeg: (meta.minDeg + meta.maxDeg) * 0.5,
-    tip: `Stage ${stage} (${meta.compactLabel}) into ${fallbackPocketId}.`,
+    tip: `Stage ${stage} (${meta.compactLabel}) into ${POCKET_DISPLAY_LABELS[fallbackPocketId]}.`,
   };
 }
 
 /**
  * Generates a 10-shot Focus Drill sequence for a single SVB stage (1..6) with varied positions,
- * pockets, and left/right cuts so the player trains the visual angle rather than one fixed spot.
+ * pockets, and alternating left/right cuts so the player trains both sides equally.
  */
 export function generateStageFocusSequence(
   table: TableGeometry,
@@ -673,7 +694,8 @@ export function generateStageFocusSequence(
   const steps: DrillSequenceStep[] = [];
   for (let i = 0; i < count; i++) {
     const ballId = (i % 9) + 1; // Balls 1..9, then 1
-    const shot = generateStageShot(table, stage, ballId);
+    const side: 'left' | 'right' = i % 2 === 0 ? 'left' : 'right';
+    const shot = generateStageShot(table, stage, ballId, side);
     steps.push({
       label: `Stage ${stage} · ${meta.compactLabel} (${Math.round(shot.cutAngleDeg)}°)`,
       tip: `Focus ${i + 1}/${count}: ${meta.compactLabel} (~${Math.round(shot.cutAngleDeg)}°).`,
@@ -687,20 +709,29 @@ export function generateStageFocusSequence(
 
 export type CornerPocketId = 'TR' | 'BR' | 'TL' | 'BL';
 
+export const POCKET_DISPLAY_LABELS: Record<PocketId, string> = {
+  TL: '↖ Top-Left',
+  TM: '↑ Top Side',
+  TR: '↗ Top-Right',
+  BL: '↙ Bottom-Left',
+  BM: '↓ Bottom Side',
+  BR: '↘ Bottom-Right',
+};
+
 export const CORNER_POCKET_META: Array<{
   id: CornerPocketId;
   shortLabel: string;
   courseCutSide: 'left' | 'right';
 }> = [
-  { id: 'TR', shortLabel: 'TR (L)', courseCutSide: 'left' },
-  { id: 'BR', shortLabel: 'BR (R)', courseCutSide: 'right' },
-  { id: 'TL', shortLabel: 'TL (R)', courseCutSide: 'right' },
-  { id: 'BL', shortLabel: 'BL (L)', courseCutSide: 'left' },
+  { id: 'TR', shortLabel: '↗ Top-Right', courseCutSide: 'left' },
+  { id: 'BR', shortLabel: '↘ Bottom-Right', courseCutSide: 'right' },
+  { id: 'TL', shortLabel: '↖ Top-Left', courseCutSide: 'right' },
+  { id: 'BL', shortLabel: '↙ Bottom-Left', courseCutSide: 'left' },
 ];
 
 /**
- * Mirrors the canonical TR 6-Stage Course onto any of the 4 corner pockets (TR, BR, TL, BL),
- * giving exact Left Cuts (TR, BL) and exact Right Cuts (BR, TL) with identical angles & physics!
+ * Mirrors the canonical Top-Right 6-Stage Course onto any of the 4 corner pockets,
+ * giving exact Left Cuts (Top-Right, Bottom-Left) and exact Right Cuts (Bottom-Right, Top-Left)!
  */
 export function transformCourseForCorner(
   baseSteps: DrillSequenceStep[],
@@ -710,6 +741,7 @@ export function transformCourseForCorner(
   const sz = cornerId === 'BR' || cornerId === 'BL' ? -1 : 1;
   const cutDir: 'left' | 'right' =
     cornerId === 'BR' || cornerId === 'TL' ? 'right' : 'left';
+  const cornerName = POCKET_DISPLAY_LABELS[cornerId];
 
   return baseSteps.map((step, idx) => {
     const stageNum = Math.min(6, Math.max(1, idx + 1)) as SvbStageNumber;
@@ -718,7 +750,7 @@ export function transformCourseForCorner(
       ...step,
       targetPocketId: cornerId,
       label: `Stage ${stageNum} · ${labels.compactLabel}`,
-      tip: `Ball ${idx + 1}/${baseSteps.length} (${cornerId}): ${labels.compactLabel}`,
+      tip: `Ball ${idx + 1}/${baseSteps.length} (${cornerName}): ${labels.compactLabel}`,
       balls: step.balls.map((bp) => ({
         ...bp,
         nx: bp.nx * sx,

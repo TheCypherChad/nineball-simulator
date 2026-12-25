@@ -42,6 +42,7 @@ import {
   BlindEvaluation,
   computeAimAnalysis,
   evaluateBlindAim,
+  getStageLabelsForDirection,
   normalizeAngle,
   selectTargetBallAndPocket,
   SVB_STAGE_META,
@@ -1678,7 +1679,7 @@ export function App() {
                     {activeEdgeInfo.compactCue}
                   </span>
 
-                  {/* 3-Punkt-Balken: Außen | Mitte | Innen */}
+                  {/* 3-Punkt-Balken: Links | Mitte | Rechts (exakt wie du die Ferrule vor dir siehst!) */}
                   {activeEdgeInfo.targetZone !== 'cueball' && (
                     <div
                       className="flex items-center rounded-full bg-slate-900/95 border border-slate-700/80 p-0.5 text-[10px] font-bold"
@@ -1686,15 +1687,12 @@ export function App() {
                     >
                       {(
                         [
-                          { id: 'outside', label: 'Außen' },
+                          { id: 'left', label: 'Links' },
                           { id: 'center', label: 'Mitte' },
-                          { id: 'inside', label: 'Innen' },
+                          { id: 'right', label: 'Rechts' },
                         ] as const
                       ).map((seg) => {
-                        const isActive = activeEdgeInfo.cuePosition === seg.id;
-                        const isUnusedOnContact =
-                          activeEdgeInfo.targetZone === 'contact' &&
-                          seg.id === 'outside';
+                        const isActive = activeEdgeInfo.ferruleSide === seg.id;
                         return (
                           <span
                             key={seg.id}
@@ -1703,9 +1701,7 @@ export function App() {
                                 ? activeEdgeInfo.targetZone === 'contact'
                                   ? 'bg-cyan-400 text-slate-950 shadow-sm'
                                   : 'bg-orange-400 text-slate-950 shadow-sm'
-                                : isUnusedOnContact
-                                  ? 'text-slate-700'
-                                  : 'text-slate-400'
+                                : 'text-slate-400'
                             }`}
                           >
                             {seg.label}
@@ -1784,14 +1780,14 @@ export function App() {
           </div>
         )}
 
-        {/* STUFEN-QUIZ CARD (Winkel erkennen vor dem Stoß!) */}
+        {/* STUFEN-QUIZ CARD (Winkel erkennen vor dem Stoß – direkt mit Links/Mitte/Rechts!) */}
         {trainingMode === 'quiz' && aimAnalysis && !editMode && (
           <div className="flex justify-center">
             {quizGuess === null ? (
               <div className="pointer-events-auto px-3.5 py-2.5 rounded-2xl bg-slate-950/90 border border-violet-400/45 backdrop-blur-xl shadow-2xl max-w-[94vw] sm:max-w-xl space-y-2">
                 <div className="flex items-center justify-between gap-3">
                   <div className="text-xs font-bold text-white">
-                    Stufen-Quiz: Welche Referenz für diesen Winkel?
+                    Stufen-Quiz: Welche Ferrule-Referenz für diesen Winkel?
                   </div>
                   {quizStats.total > 0 && (
                     <span className="text-[11px] font-mono text-violet-300 shrink-0">
@@ -1801,40 +1797,46 @@ export function App() {
                   )}
                 </div>
                 <div className="grid grid-cols-3 gap-1.5">
-                  {SVB_STAGE_META.map((m) => (
-                    <button
-                      key={m.stage}
-                      type="button"
-                      onClick={() => handleQuizAnswer(m.stage)}
-                      className={`px-2 py-1.5 rounded-xl border text-left transition ${
-                        m.targetZone === 'contact'
-                          ? 'bg-cyan-500/10 hover:bg-cyan-500/25 border-cyan-400/40'
-                          : m.targetZone === 'cueball'
-                            ? 'bg-pink-500/10 hover:bg-pink-500/25 border-pink-400/40'
-                            : 'bg-orange-500/10 hover:bg-orange-500/25 border-orange-400/40'
-                      }`}
-                    >
-                      <div
-                        className={`text-[10px] font-bold leading-tight ${
+                  {SVB_STAGE_META.map((m) => {
+                    const dirLabels = getStageLabelsForDirection(
+                      m.stage,
+                      aimAnalysis.fraction.cutDirection
+                    );
+                    return (
+                      <button
+                        key={m.stage}
+                        type="button"
+                        onClick={() => handleQuizAnswer(m.stage)}
+                        className={`px-2 py-1.5 rounded-xl border text-left transition ${
                           m.targetZone === 'contact'
-                            ? 'text-cyan-300'
+                            ? 'bg-cyan-500/10 hover:bg-cyan-500/25 border-cyan-400/40'
                             : m.targetZone === 'cueball'
-                              ? 'text-pink-300'
-                              : 'text-orange-300'
+                              ? 'bg-pink-500/10 hover:bg-pink-500/25 border-pink-400/40'
+                              : 'bg-orange-500/10 hover:bg-orange-500/25 border-orange-400/40'
                         }`}
                       >
-                        {m.targetLabel}
-                      </div>
-                      <div className="flex items-baseline justify-between gap-1 mt-0.5">
-                        <span className="text-[11px] font-extrabold text-white">
-                          {m.cuePositionLabel}
-                        </span>
-                        <span className="text-[9px] text-slate-400 font-mono">
-                          {m.angleRangeLabel}
-                        </span>
-                      </div>
-                    </button>
-                  ))}
+                        <div
+                          className={`text-[10px] font-bold leading-tight ${
+                            m.targetZone === 'contact'
+                              ? 'text-cyan-300'
+                              : m.targetZone === 'cueball'
+                                ? 'text-pink-300'
+                                : 'text-orange-300'
+                          }`}
+                        >
+                          {dirLabels.targetLabel}
+                        </div>
+                        <div className="flex items-baseline justify-between gap-1 mt-0.5">
+                          <span className="text-[11px] font-extrabold text-white">
+                            {dirLabels.ferruleLabel}
+                          </span>
+                          <span className="text-[9px] text-slate-400 font-mono">
+                            {m.angleRangeLabel}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             ) : (
@@ -1849,7 +1851,10 @@ export function App() {
                   {quizGuess === aimAnalysis.svb.stage
                     ? `✓ Richtig! ${aimAnalysis.svb.compactCue}`
                     : `✗ Getippt: ${
-                        SVB_STAGE_META.find((m) => m.stage === quizGuess)?.compactLabel
+                        getStageLabelsForDirection(
+                          quizGuess,
+                          aimAnalysis.fraction.cutDirection
+                        ).compactLabel
                       } → Richtig: ${aimAnalysis.svb.compactCue}`}
                 </span>
                 <span className="text-[11px] opacity-80 font-mono">

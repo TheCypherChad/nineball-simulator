@@ -348,7 +348,19 @@ describe('3D Pool Physics Engine', () => {
         expect(analysis.svb.stage).toBe(meta.stage);
         expect(analysis.svb.targetZone).toBe(meta.targetZone);
         expect(analysis.svb.cuePosition).toBe(meta.cuePosition);
-        expect(analysis.svb.compactCue).toContain(meta.targetLabel);
+        if (meta.targetZone === 'contact') {
+          expect(analysis.svb.compactCue).toContain('Kontaktpunkt');
+        } else if (meta.targetZone === 'outer-edge') {
+          expect(
+            analysis.svb.compactCue.includes('Rechte Kante') ||
+              analysis.svb.compactCue.includes('Linke Kante')
+          ).toBe(true);
+        } else {
+          expect(analysis.svb.compactCue).toContain('Weiße');
+        }
+        expect(['left', 'center', 'right', 'cueball']).toContain(
+          analysis.svb.ferruleSide
+        );
 
         const sim = simulateShotHeadless(
           balls,

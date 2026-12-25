@@ -6,8 +6,8 @@ import { TableGeometry } from '../physics/geometry';
 export const CUE_CLEARANCE_CONSTANTS = {
   cushionDepth: 0.048,
   cushionHeight: BALL_DIAMETER * 0.675, // ~38.6 mm above slate
-  railWidth: 0.132,
-  railTopY: BALL_DIAMETER * 0.675 + 0.008, // ~46.6 mm above slate
+  railWidth: 0.114,
+  railTopY: BALL_DIAMETER * 0.675 + 0.0055, // ~44.1 mm above slate
   cueLength: 1.48, // 58" cue + bumper
   addressStandOff: BALL_RADIUS + 0.018,
   maxBackswing: 0.28,

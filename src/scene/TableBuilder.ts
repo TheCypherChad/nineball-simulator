@@ -232,82 +232,192 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
   footSpotInner.position.set(halfL * 0.5, 0.0006, 0);
   group.add(footSpotInner);
 
+  // Precompute exact pocket-casting inner rail intersection points so every monolithic
+  // K-55 cushion miter terminates flush against the brushed-nickel Brunswick castings (ZERO gap!)
+  const dC = table.cornerMouth / Math.SQRT2;
+  const halfS = table.sideMouth / 2;
+
+  const cornerSample = table.pockets.find((p) => p.id === 'TR')!;
+  const cHoleR = cornerSample.dropRadius * 1.01;
+  const cx = Math.abs(cornerSample.dropX);
+  const cy = Math.abs(cornerSample.dropZ);
+  const cDelta = railInnerX - cx;
+  const cChord = Math.sqrt(Math.max(0.0001, cHoleR * cHoleR - cDelta * cDelta));
+  const pAx = cx - cChord; // X where corner pocket circle meets long rail inner face
+  const pBy = cy - cChord; // Z where corner pocket circle meets short rail inner face
+
+  const sideSample = table.pockets.find((p) => p.id === 'TM')!;
+  const sHoleR = sideSample.dropRadius * 1.01;
+  const sy = Math.abs(sideSample.dropZ);
+  const sDelta = railInnerZ - sy;
+  const sChord = Math.sqrt(Math.max(0.0001, sHoleR * sHoleR - sDelta * sDelta));
+
   // =========================================================================
-  // 2. AUTHENTIC K-55 BEVELED OVERHANGING CUSHIONS & JAW FACINGS
+  // 2. SEAMLESS ONE-PIECE MITERED K-55 CUSHIONS (ZERO detached jaw blocks!)
   // =========================================================================
-  const makeCushionProfile = (depth: number, h: number, isJaw: boolean): THREE.Shape => {
-    const s = new THREE.Shape();
-    if (isJaw) {
-      s.moveTo(0, 0.001);
-      s.lineTo(0, h * 0.96);
-      s.lineTo(depth, h);
-      s.lineTo(depth, 0);
-      s.closePath();
-    } else {
-      const noseY = BALL_DIAMETER * 0.635;
-      s.moveTo(0.012, 0.0);
-      s.lineTo(0.0, noseY - 0.003);
-      s.lineTo(0.0, noseY + 0.002);
-      s.lineTo(0.008, h);
-      s.lineTo(depth, h);
-      s.lineTo(depth, 0.0);
-      s.closePath();
-    }
-    return s;
+  // Builds a single continuous watertight 3D cushion trapezoid whose ends are cleanly
+  // mitered from the exact physics pocket knuckles straight to the pocket casting lip!
+  const addMonolithicCushion = (
+    fl: [number, number], // Front-left knuckle (at nose line)
+    fr: [number, number], // Front-right knuckle (at nose line)
+    br: [number, number], // Back-right (at mahogany rail / casting junction)
+    bl: [number, number], // Back-left (at mahogany rail / casting junction)
+    inwardNormal: [number, number] // Unit vector pointing INTO the playing surface
+  ) => {
+    const [inx, inz] = inwardNormal;
+    const noseY = BALL_DIAMETER * 0.635;
+    const topY = cushionHeight;
+    const undercut = 0.011; // Real K-55 lower shadow undercut (11 mm back from nose)
+    const topBevel = 0.007; // Upper cloth bevel from nose back to flat rail lip
+
+    // Helper to shift front edge backward away from playfield (-inwardNormal)
+    const shiftBack = (p: [number, number], dist: number): [number, number] => [
+      p[0] - inx * dist,
+      p[1] - inz * dist,
+    ];
+
+    // 3 stacked quadrilateral rings (Bottom y=0, Nose y=noseY, Top y=topY)
+    const bFL = shiftBack(fl, undercut);
+    const bFR = shiftBack(fr, undercut);
+    const tFL = shiftBack(fl, topBevel);
+    const tFR = shiftBack(fr, topBevel);
+
+    // 12 vertices: 0..3 bottom, 4..7 nose, 8..11 top
+    const pts: Array<[number, number, number]> = [
+      // Bottom ring (y = 0)
+      [bFL[0], 0, bFL[1]],
+      [bFR[0], 0, bFR[1]],
+      [br[0], 0, br[1]],
+      [bl[0], 0, bl[1]],
+      // Nose ring (y = noseY) — exact physics contact line!
+      [fl[0], noseY, fl[1]],
+      [fr[0], noseY, fr[1]],
+      [br[0], noseY, br[1]],
+      [bl[0], noseY, bl[1]],
+      // Top ring (y = topY) — flush with mahogany rail inner face!
+      [tFL[0], topY, tFL[1]],
+      [tFR[0], topY, tFR[1]],
+      [br[0], topY, br[1]],
+      [bl[0], topY, bl[1]],
+    ];
+
+    const positions: number[] = [];
+    const uvs: number[] = [];
+
+    // Helper to push a quad (a, b, c, d) with flat-shaded crisp cushion facets
+    const pushQuad = (a: number, b: number, c: number, d: number) => {
+      const pa = pts[a];
+      const pb = pts[b];
+      const pc = pts[c];
+      const pd = pts[d];
+      positions.push(
+        pa[0], pa[1], pa[2],
+        pb[0], pb[1], pb[2],
+        pc[0], pc[1], pc[2],
+        pa[0], pa[1], pa[2],
+        pc[0], pc[1], pc[2],
+        pd[0], pd[1], pd[2]
+      );
+      uvs.push(
+        pa[0], pa[2],
+        pb[0], pb[2],
+        pc[0], pc[2],
+        pa[0], pa[2],
+        pc[0], pc[2],
+        pd[0], pd[2]
+      );
+    };
+
+    // Check 2D winding of (fl -> fr -> br -> bl) in XZ so outward faces have correct normals
+    const cross2D =
+      (fr[0] - fl[0]) * (bl[1] - fl[1]) - (fr[1] - fl[1]) * (bl[0] - fl[0]);
+    const flip = cross2D < 0;
+
+    const addFace = (a: number, b: number, c: number, d: number) => {
+      if (flip) pushQuad(a, d, c, b);
+      else pushQuad(a, b, c, d);
+    };
+
+    // Top cloth surface (flush cap)
+    addFace(8, 11, 10, 9);
+    // Upper front bevel (nose -> top)
+    addFace(4, 8, 9, 5);
+    // Lower front undercut (bottom -> nose)
+    addFace(0, 4, 5, 1);
+    // Left mitered pocket jaw (smooth continuous cloth-covered jaw!)
+    addFace(3, 7, 4, 0);
+    addFace(7, 11, 8, 4);
+    // Right mitered pocket jaw (smooth continuous cloth-covered jaw!)
+    addFace(1, 5, 6, 2);
+    addFace(5, 9, 10, 6);
+    // Back vertical face (tucked against mahogany rail)
+    addFace(2, 6, 7, 3);
+    addFace(6, 10, 11, 7);
+
+    const geo = track(new THREE.BufferGeometry());
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.computeVertexNormals();
+
+    const mesh = new THREE.Mesh(geo, cushionClothMat);
+    mesh.receiveShadow = true;
+    group.add(mesh);
   };
 
-  const straightCushionProfile = makeCushionProfile(cushionDepth + 0.004, cushionHeight, false);
-  const jawProfile = makeCushionProfile(0.032, cushionHeight * 0.98, true);
+  // Suppress unused warning on jawFacingMat while keeping uniform tournament cloth look
+  void jawFacingMat;
 
-  for (const seg of table.segments) {
-    const dx = seg.bx - seg.ax;
-    const dz = seg.bz - seg.az;
-    const rawLen = Math.hypot(dx, dz);
-    if (rawLen < 1e-4) continue;
+  // 4 Long-Rail Monolithic Cushions (flush from corner casting lip to side casting lip)
+  // Top-Left (-Z, x < 0)
+  addMonolithicCushion(
+    [-halfL + dC, -halfW],
+    [-halfS, -halfW],
+    [-sChord, -railInnerZ],
+    [-pAx, -railInnerZ],
+    [0, 1]
+  );
+  // Top-Right (-Z, x > 0)
+  addMonolithicCushion(
+    [halfS, -halfW],
+    [halfL - dC, -halfW],
+    [pAx, -railInnerZ],
+    [sChord, -railInnerZ],
+    [0, 1]
+  );
+  // Bottom-Left (+Z, x < 0)
+  addMonolithicCushion(
+    [-halfS, halfW],
+    [-halfL + dC, halfW],
+    [-pAx, railInnerZ],
+    [-sChord, railInnerZ],
+    [0, -1]
+  );
+  // Bottom-Right (+Z, x > 0)
+  addMonolithicCushion(
+    [halfL - dC, halfW],
+    [halfS, halfW],
+    [sChord, railInnerZ],
+    [pAx, railInnerZ],
+    [0, -1]
+  );
 
-    // Trim visual jaw facing neatly where it meets the pocket throat wall (physics keeps full segment!)
-    const segLen = seg.isJaw ? Math.min(rawLen, 0.042) : rawLen;
-    const tx = dx / rawLen;
-    const tz = dz / rawLen;
-    const endX = seg.ax + tx * segLen;
-    const endZ = seg.az + tz * segLen;
-
-    let nx = -tz;
-    let nz = tx;
-    const midX = (seg.ax + endX) * 0.5;
-    const midZ = (seg.az + endZ) * 0.5;
-    if (midX * nx + midZ * nz < 0) {
-      nx = -nx;
-      nz = -nz;
-    }
-
-    const cGeo = track(
-      new THREE.ExtrudeGeometry(seg.isJaw ? jawProfile : straightCushionProfile, {
-        depth: segLen,
-        bevelEnabled: false,
-      })
-    );
-
-    const dirX = -nz;
-    const dirZ = nx;
-    const alignsWithAB = dirX * tx + dirZ * tz > 0;
-    const startX = alignsWithAB ? seg.ax : endX;
-    const startZ = alignsWithAB ? seg.az : endZ;
-
-    const basis = new THREE.Matrix4().makeBasis(
-      new THREE.Vector3(nx, 0, nz),
-      new THREE.Vector3(0, 1, 0),
-      new THREE.Vector3(dirX, 0, dirZ)
-    );
-    const cMesh = new THREE.Mesh(
-      cGeo,
-      seg.isJaw ? jawFacingMat : cushionClothMat
-    );
-    cMesh.setRotationFromMatrix(basis);
-    cMesh.position.set(startX, 0, startZ);
-    cMesh.receiveShadow = true;
-    group.add(cMesh);
-  }
+  // 2 Short-Rail Monolithic Cushions (Head Rail -X & Foot Rail +X)
+  // Left Head Rail (-X)
+  addMonolithicCushion(
+    [-halfL, halfW - dC],
+    [-halfL, -halfW + dC],
+    [-railInnerX, -pBy],
+    [-railInnerX, pBy],
+    [1, 0]
+  );
+  // Right Foot Rail (+X)
+  addMonolithicCushion(
+    [halfL, -halfW + dC],
+    [halfL, halfW - dC],
+    [railInnerX, pBy],
+    [railInnerX, -pBy],
+    [-1, 0]
+  );
 
   // =========================================================================
   // 3. GLOSSY MAHOGANY TOP RAILS (Exact flush join with Brunswick castings!)
@@ -408,17 +518,8 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
   // =========================================================================
   // 5a. Build ONE canonical Top-Right corner casting (+X, +Y in XY shape => +X, -Z in world)
   // and mirror it cleanly into all 4 corners! Outer contour matches the table rectangle + rounded corner 1:1.
-  const cornerSample = table.pockets.find((p) => p.id === 'TR')!;
-  const cHoleR = cornerSample.dropRadius * 1.01;
-  const cx = Math.abs(cornerSample.dropX);
-  const cy = Math.abs(cornerSample.dropZ);
-  const cDelta = railInnerX - cx; // same as railInnerZ - cy
-  const cChord = Math.sqrt(Math.max(0.0001, cHoleR * cHoleR - cDelta * cDelta));
-  // Intersections of pocket circle with inner rail lines y = railInnerZ and x = railInnerX:
-  const pAx = cx - cChord;
   const pAy = railInnerZ;
   const pBx = railInnerX;
-  const pBy = cy - cChord;
   const angleA = Math.atan2(pAy - cy, pAx - cx);
   const angleB = Math.atan2(pBy - cy, pBx - cx);
 
@@ -455,11 +556,6 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
 
   // 5b. Build ONE canonical Top-Middle side pocket casting (+Y in XY shape => -Z in world)
   // Straight flush outer edge at y = outerZ - railBevel (ZERO bulging metal plate!)
-  const sideSample = table.pockets.find((p) => p.id === 'TM')!;
-  const sHoleR = sideSample.dropRadius * 1.01;
-  const sy = Math.abs(sideSample.dropZ);
-  const sDelta = railInnerZ - sy;
-  const sChord = Math.sqrt(Math.max(0.0001, sHoleR * sHoleR - sDelta * sDelta));
   const angleSL = Math.atan2(railInnerZ - sy, -sChord);
   const angleSR = Math.atan2(railInnerZ - sy, sChord);
 
@@ -503,17 +599,10 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
     linerFloor.position.set(pocket.dropX, -linerHeight + 0.002, pocket.dropZ);
     group.add(linerFloor);
 
-    // Subtle recessed black rubber pocket liner lip flush inside the metal casting opening
-    const linerLipGeo = track(
-      new THREE.CylinderGeometry(holeR + 0.004, holeR + 0.004, railTopY + 0.002, 18, 1, true)
-    );
-    const linerLip = new THREE.Mesh(linerLipGeo, pocketLeatherMat);
-    linerLip.position.set(pocket.dropX, (railTopY + 0.002) / 2 - 0.003, pocket.dropZ);
-    // Clip only the outer half of the rubber lip? Use partial arc on outer side only!
-    linerLipGeo.dispose();
+    // Subtle recessed black rubber pocket liner lip flush inside the outer metal casting opening
     const ox = pocket.isCorner ? Math.sign(pocket.dropX) : 0;
     const oz = Math.sign(pocket.dropZ);
-    const outTheta = Math.atan2(ox, oz); // Three.js CylinderGeometry: x = r*sin(t), z = r*cos(t)
+    const outTheta = Math.atan2(ox, oz);
     const arcLen = pocket.isCorner ? Math.PI * 1.15 : Math.PI * 1.05;
     const partialLipGeo = track(
       new THREE.CylinderGeometry(
@@ -537,8 +626,6 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
       const sz = Math.sign(pocket.dropZ);
       const castMesh = new THREE.Mesh(cornerCastingGeo, brushedNickelMat);
       castMesh.rotation.x = -Math.PI / 2;
-      // Shape is in (+X, +Y) => world (+X, -Z). Mirror via scale to hit all 4 corners cleanly.
-      // Note: if sx * (-sz) < 0 (odd reflection), Three.js handles front/back with DoubleSide on mirrored material
       castMesh.scale.set(sx, -sz, 1);
       castMesh.position.set(0, railBaseY, 0);
       castMesh.receiveShadow = true;
@@ -553,8 +640,8 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
       group.add(castMesh);
     }
 
-    // Subtle target pocket indicator ring recessed inside the dark pocket throat
-    const ringGeo = track(new THREE.RingGeometry(holeR * 0.7, holeR * 0.88, 24));
+    // Delicate hairline target indicator ring recessed inside the active target pocket
+    const ringGeo = track(new THREE.RingGeometry(holeR * 0.89, holeR * 0.96, 24));
     const ringMat = track(
       new THREE.MeshBasicMaterial({
         color: '#38bdf8',
@@ -565,7 +652,7 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
     );
     const ringMesh = new THREE.Mesh(ringGeo, ringMat);
     ringMesh.rotation.x = -Math.PI / 2;
-    ringMesh.position.set(pocket.dropX, -0.004, pocket.dropZ);
+    ringMesh.position.set(pocket.dropX, -0.006, pocket.dropZ);
     group.add(ringMesh);
     pocketHighlightRings.set(pocket.id, ringMesh);
 

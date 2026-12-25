@@ -502,7 +502,7 @@ export class SceneManager {
       for (const [pid, ring] of this.table3D.pocketHighlightRings.entries()) {
         const mat = ring.material as THREE.MeshBasicMaterial;
         const isTarget = pid === activePocketId && !state.isSimulating;
-        mat.opacity = isTarget ? (state.showGhostBall ? 0.85 : 0.4) : 0;
+        mat.opacity = isTarget ? (state.showGhostBall ? 0.42 : 0.22) : 0;
       }
     }
 

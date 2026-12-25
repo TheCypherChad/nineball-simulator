@@ -148,9 +148,9 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
     setBackupText(json);
     try {
       await navigator.clipboard.writeText(json);
-      setBackupStatus('Backup in Zwischenablage kopiert!');
+      setBackupStatus('Backup copied to clipboard!');
     } catch {
-      setBackupStatus('Backup unten angezeigt – bitte manuell kopieren.');
+      setBackupStatus('Backup shown below — please copy manually.');
     }
     setTimeout(() => setBackupStatus(null), 3000);
   };
@@ -159,10 +159,10 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
     if (!backupText.trim()) return;
     const ok = importFullBackupJson(backupText.trim());
     if (ok) {
-      setBackupStatus('Profil, Stöße & Statistik erfolgreich importiert!');
+      setBackupStatus('Profile, shots & stats imported successfully!');
       onBackupImported();
     } else {
-      setBackupStatus('Ungültiges Backup-JSON.');
+      setBackupStatus('Invalid backup JSON.');
     }
     setTimeout(() => setBackupStatus(null), 3500);
   };
@@ -182,7 +182,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
         <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800">
           <div>
             <h2 className="text-sm font-bold tracking-wide text-white">
-              9-Ball Simulator · Menü
+              9-Ball Simulator · Menu
             </h2>
             <p className="text-[11px] text-slate-400">
               {TABLE_SPECS[tableSize].shortLabel} · {profile.heightCm} cm ·{' '}
@@ -203,9 +203,9 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
           {(
             [
               { id: 'drills', label: 'Drills', icon: Target },
-              { id: 'table', label: 'Tisch', icon: Sliders },
-              { id: 'profile', label: 'Profil', icon: User },
-              { id: 'stats', label: 'Statistik', icon: BarChart3 },
+              { id: 'table', label: 'Table', icon: Sliders },
+              { id: 'profile', label: 'Profile', icon: User },
+              { id: 'stats', label: 'Stats', icon: BarChart3 },
             ] as const
           ).map(({ id, label, icon: Icon }) => (
             <button
@@ -229,16 +229,16 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
           {/* TAB 1: DRILLS & RANDOM TRAINER */}
           {tab === 'drills' && (
             <>
-              {/* 10er-Fokus-Drill pro Stufe + Stufen-Quiz */}
+              {/* 10-Shot Stage Focus Drill + Stage Quiz */}
               <div className="p-3.5 rounded-xl bg-gradient-to-br from-orange-500/15 to-pink-500/10 border border-orange-400/35 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <div className="text-xs font-bold text-white flex items-center gap-1.5">
                       <Target className="w-3.5 h-3.5 text-orange-400" />
-                      10er-Fokus-Drill pro Stufe
+                      10-Shot Focus Drill per Stage
                     </div>
                     <div className="text-[11px] text-slate-300">
-                      10 variierte Lagen genau für eine Stufe – perfekt zum Einschleifen
+                      10 varied layouts for one exact stage — built for muscle memory
                     </div>
                   </div>
                   <button
@@ -249,7 +249,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                     }}
                     className="shrink-0 px-2.5 py-1.5 rounded-lg bg-violet-500 hover:bg-violet-400 text-white text-[11px] font-bold shadow transition"
                   >
-                    Stufen-Quiz
+                    Stage Quiz
                   </button>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
@@ -301,10 +301,10 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                   <div>
                     <div className="text-xs font-bold text-white flex items-center gap-1.5">
                       <Shuffle className="w-3.5 h-3.5 text-emerald-400" />
-                      Zufalls-Winkel-Trainer (Taste N)
+                      Random Angle Trainer (Key N)
                     </div>
                     <div className="text-[11px] text-slate-300">
-                      Immer neue Stöße + 9-Ball Ablage-Zone gegen Gewöhnungseffekt
+                      Fresh layouts + 9-ball leave zone every time
                     </div>
                   </div>
                 </div>
@@ -332,7 +332,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                   }}
                   className="w-full py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-extrabold flex items-center justify-center gap-1.5 shadow transition"
                 >
-                  <Shuffle className="w-3.5 h-3.5" /> Neuen Zufallsstoß generieren
+                  <Shuffle className="w-3.5 h-3.5" /> Generate Random Shot
                 </button>
               </div>
 
@@ -346,7 +346,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                   }}
                   className="py-2 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 text-xs font-semibold transition"
                 >
-                  9-Ball Rack aufbauen
+                  Rack Full 9-Ball
                 </button>
                 <button
                   type="button"
@@ -355,11 +355,11 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                 >
                   {copiedLink ? (
                     <>
-                      <Check className="w-3.5 h-3.5 text-emerald-400" /> Kopiert!
+                      <Check className="w-3.5 h-3.5 text-emerald-400" /> Copied!
                     </>
                   ) : (
                     <>
-                      <Share2 className="w-3.5 h-3.5" /> Stoß-Link teilen
+                      <Share2 className="w-3.5 h-3.5" /> Share Shot Link
                     </>
                   )}
                 </button>
@@ -368,14 +368,14 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
               {/* Save Current Shot */}
               <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2">
                 <div className="text-xs font-semibold text-slate-200">
-                  Aktuelle Tischlage als Problemstoß speichern
+                  Save current layout as custom drill
                 </div>
                 <div className="flex gap-2">
                   <input
                     type="text"
                     value={newShotName}
                     onChange={(e) => setNewShotName(e.target.value)}
-                    placeholder="z. B. Dünner 9er im Verein..."
+                    placeholder="e.g. Thin 9-ball in league..."
                     className="flex-1 rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400"
                   />
                   <button
@@ -384,7 +384,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                     disabled={!newShotName.trim()}
                     className="px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 disabled:opacity-40 text-slate-950 text-xs font-bold flex items-center gap-1"
                   >
-                    <Plus className="w-3.5 h-3.5" /> Speichern
+                    <Plus className="w-3.5 h-3.5" /> Save
                   </button>
                 </div>
               </div>
@@ -393,7 +393,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
               {customDrills.length > 0 && (
                 <div className="space-y-2">
                   <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                    Deine gespeicherten Problemstöße
+                    Your Saved Shots
                   </h3>
                   {customDrills.map((d) => (
                     <div
@@ -411,7 +411,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                       <div>
                         <div className="text-xs font-semibold text-white">{d.name}</div>
                         <div className="text-[11px] text-slate-400">
-                          {d.balls.length} Kugeln · Zieltasche {d.targetPocketId}
+                          {d.balls.length} balls · Target pocket {d.targetPocketId}
                         </div>
                       </div>
                       <button
@@ -432,7 +432,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
               {/* Built-in 9-Ball Drills */}
               <div className="space-y-2">
                 <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  9-Ball Trainings-Drills
+                  9-Ball Training Drills
                 </h3>
                 {builtinDrills.map((d) => (
                   <button
@@ -452,9 +452,9 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                       <span className="text-xs font-semibold text-white">{d.name}</span>
                       <span
                         className={`text-[10px] px-1.5 py-0.5 rounded-md font-medium ${
-                          d.difficulty === 'Leicht'
+                          d.difficulty === 'Easy'
                             ? 'bg-emerald-500/20 text-emerald-300'
-                            : d.difficulty === 'Mittel'
+                            : d.difficulty === 'Medium'
                               ? 'bg-amber-500/20 text-amber-300'
                               : 'bg-rose-500/20 text-rose-300'
                         }`}
@@ -475,7 +475,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
           {tab === 'table' && (
             <>
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-slate-300">Tischgröße</label>
+                <label className="text-xs font-semibold text-slate-300">Table Size</label>
                 <div className="grid grid-cols-2 gap-2">
                   {(['7ft', '9ft'] as TableSize[]).map((s) => (
                     <button
@@ -490,7 +490,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                     >
                       <div className="text-xs font-bold">{TABLE_SPECS[s].shortLabel}</div>
                       <div className="text-[10px] opacity-80 mt-0.5">
-                        {s === '7ft' ? '198 × 99 cm (Barbox)' : '254 × 127 cm (Turnier)'}
+                        {s === '7ft' ? '198 × 99 cm (Barbox)' : '254 × 127 cm (Tournament)'}
                       </div>
                     </button>
                   ))}
@@ -499,7 +499,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
 
               <div className="space-y-2">
                 <label className="text-xs font-semibold text-slate-300">
-                  Taschen-Enge (Pocket Cut)
+                  Pocket Cut
                 </label>
                 <div className="grid grid-cols-3 gap-1.5">
                   {(['standard', 'brunswick', 'tight'] as PocketDifficulty[]).map((p) => (
@@ -515,14 +515,14 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                     >
                       <div className="text-xs font-bold">
                         {p === 'standard'
-                          ? '4,75″'
+                          ? '4.75″'
                           : p === 'brunswick'
-                            ? '4,5″'
-                            : '4,25″'}
+                            ? '4.5″'
+                            : '4.25″'}
                       </div>
                       <div className="text-[10px] opacity-80 mt-0.5 leading-tight">
                         {p === 'standard'
-                          ? 'Lokal'
+                          ? 'League'
                           : p === 'brunswick'
                             ? 'Brunswick'
                             : 'Pro-Cut'}
@@ -531,7 +531,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                   ))}
                 </div>
                 <p className="text-[10px] text-slate-400">
-                  {POCKET_SPECS[pocketDifficulty].label} · Kugel-Ø 57,15 mm
+                  {POCKET_SPECS[pocketDifficulty].label} · Ball Ø 57.15 mm
                 </p>
               </div>
 
@@ -540,10 +540,10 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                 <div className="flex items-center justify-between">
                   <div>
                     <div className="text-xs font-semibold text-white">
-                      Kugeln frei positionieren
+                      Free Ball Placement
                     </div>
                     <div className="text-[11px] text-slate-400">
-                      Aktiviert Drag-and-Drop aller Kugeln in Top-Down/3D.
+                      Enables drag-and-drop for all balls in Top-Down / 3D view.
                     </div>
                   </div>
                   <button
@@ -558,13 +558,13 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                         : 'bg-sky-500 text-slate-950'
                     }`}
                   >
-                    {editMode ? 'Beenden' : 'Starten'}
+                    {editMode ? 'Done' : 'Edit'}
                   </button>
                 </div>
 
                 <div>
                   <div className="text-[11px] text-slate-400 mb-2">
-                    Objektbälle auf dem Tisch (1–9 ein-/ausblenden):
+                    Object balls on table (toggle 1–9):
                   </div>
                   <div className="grid grid-cols-5 gap-1.5">
                     {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((id) => {
@@ -602,18 +602,18 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
               <div className="p-3.5 rounded-xl bg-gradient-to-br from-orange-500/15 via-slate-900 to-pink-500/10 border border-orange-400/35 space-y-2.5">
                 <div>
                   <div className="text-xs font-bold text-white">
-                    Zielsystem (Standard-Ansicht)
+                    Aiming System (Default Overlay)
                   </div>
                   <div className="text-[10px] text-slate-300 mt-0.5">
-                    Blauer Punkt = Kontaktpunkt · Orange = Ferrule-Kante · Pink (&gt;38°) = Weißen-Kante.
+                    Cyan dot = Contact Point · Orange = Ferrule Edge · Pink (&gt;39°) = Cue Ball Edge.
                   </div>
                 </div>
                 <div className="grid grid-cols-3 gap-1.5">
                   {(
                     [
-                      { id: 'svb', label: 'SVB (6 Stufen)', sub: '0°–52° lückenlos' },
-                      { id: 'ghost', label: 'Ghost Ball', sub: 'Klassisch' },
-                      { id: 'both', label: 'Beide', sub: 'Vergleich' },
+                      { id: 'svb', label: 'SVB (6 Stages)', sub: '0°–52° gapless' },
+                      { id: 'ghost', label: 'Ghost Ball', sub: 'Classic' },
+                      { id: 'both', label: 'Both', sub: 'Compare' },
                     ] as { id: AimingSystem; label: string; sub: string }[]
                   ).map((opt) => (
                     <button
@@ -635,22 +635,22 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                 {/* Calibrated 6-Stage Gapless SVB Cheat-Sheet for active shaft */}
                 <div className="rounded-lg bg-slate-950/80 border border-slate-800 p-2.5 space-y-1 text-[10px]">
                   <div className="font-semibold text-orange-300">
-                    Deine 6 lückenlosen Stufen ({SHAFT_SPECS[profile.shaftType].shortLabel} ·{' '}
+                    Your 6 Gapless Stages ({SHAFT_SPECS[profile.shaftType].shortLabel} ·{' '}
                     {(SHAFT_SPECS[profile.shaftType].tipDiameter * 1000).toFixed(0)} mm):
                   </div>
                   <div className="grid grid-cols-[54px_1fr] gap-y-0.5 text-slate-300">
-                    <span className="font-mono text-sky-300">1 · 0–6°</span>
+                    <span className="font-mono text-cyan-300">1 · 0–4°</span>
                     <span>Center → Contact Point</span>
-                    <span className="font-mono text-orange-200">2 · 2–14°</span>
-                    <span>Innenkante → Contact Point</span>
-                    <span className="font-mono text-orange-200">3 · 16–22°</span>
-                    <span>Außenkante → Außenkante</span>
-                    <span className="font-mono text-sky-300">4 · 22–30°</span>
-                    <span>Center → Außenkante</span>
-                    <span className="font-mono text-orange-200">5 · 30–38°</span>
-                    <span>Innenkante → Außenkante</span>
-                    <span className="font-mono text-pink-300">6 · &gt;38°</span>
-                    <span>Weißen-Kante (Überlappung)</span>
+                    <span className="font-mono text-cyan-200">2 · 4–15°</span>
+                    <span>Inside Edge → Contact Point</span>
+                    <span className="font-mono text-orange-200">3 · 15–23°</span>
+                    <span>Outside Edge → Outer Edge</span>
+                    <span className="font-mono text-orange-300">4 · 23–31°</span>
+                    <span>Center → Outer Edge</span>
+                    <span className="font-mono text-orange-200">5 · 31–39°</span>
+                    <span>Inside Edge → Outer Edge</span>
+                    <span className="font-mono text-pink-300">6 · &gt;39°</span>
+                    <span>Cue Ball Edge (Overlap %)</span>
                   </div>
                 </div>
               </div>
@@ -658,7 +658,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
               {/* Body Height */}
               <div className="p-3.5 rounded-xl bg-slate-900 border border-slate-800 space-y-2.5">
                 <div className="flex justify-between items-baseline">
-                  <span className="text-xs font-semibold text-white">Körpergröße</span>
+                  <span className="text-xs font-semibold text-white">Player Height</span>
                   <span className="text-sm font-mono font-bold text-sky-300">
                     {profile.heightCm} cm
                   </span>
@@ -673,15 +673,15 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                   className="w-full"
                 />
                 <div className="text-[11px] text-slate-400 flex justify-between">
-                  <span>Steh-Augenhöhe: ~{standingEyeFromFloorCm} cm</span>
-                  <span>Über Tuch: +{standingEyeFromSlateCm} cm</span>
+                  <span>Standing eye height: ~{standingEyeFromFloorCm} cm</span>
+                  <span>Above cloth: +{standingEyeFromSlateCm} cm</span>
                 </div>
               </div>
 
               {/* Stance Height Presets & Sliders */}
               <div className="p-3.5 rounded-xl bg-slate-900 border border-slate-800 space-y-3">
                 <div className="text-xs font-semibold text-white">
-                  Stoß-Haltung (Queue-View)
+                  Shooting Stance (Cue View)
                 </div>
                 <div className="grid grid-cols-3 gap-1.5">
                   {(['low', 'medium', 'upright'] as const).map((preset) => (
@@ -701,14 +701,14 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                           : 'bg-slate-950 border-slate-800 text-slate-400'
                       }`}
                     >
-                      {preset === 'low' ? 'Tief' : preset === 'medium' ? 'Mittel' : 'Aufrecht'}
+                      {preset === 'low' ? 'Low' : preset === 'medium' ? 'Medium' : 'Upright'}
                     </button>
                   ))}
                 </div>
 
                 <div className="space-y-1">
                   <div className="flex justify-between text-[11px] text-slate-300">
-                    <span>Augenhöhe über Queue</span>
+                    <span>Eye height above cue</span>
                     <span className="font-mono text-sky-300">
                       {profile.eyeHeightAboveCueCm} cm
                     </span>
@@ -731,7 +731,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
 
                 <div className="space-y-1">
                   <div className="flex justify-between text-[11px] text-slate-300">
-                    <span>Kopf-Abstand hinter Weißer</span>
+                    <span>Head distance behind cue ball</span>
                     <span className="font-mono text-sky-300">
                       {profile.eyeDistanceBehindCueBallCm} cm
                     </span>
@@ -754,7 +754,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
 
                 <div className="space-y-1">
                   <div className="flex justify-between text-[11px] text-slate-300">
-                    <span>Sichtfeld / Brennweite (FOV)</span>
+                    <span>Field of View (FOV)</span>
                     <span className="font-mono text-sky-300">{profile.fovDeg}°</span>
                   </div>
                   <input
@@ -770,7 +770,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
 
                 <div className="space-y-1">
                   <div className="flex justify-between text-[11px] text-slate-300">
-                    <span>Seitlicher Augen-Versatz (Parallaxe-Test)</span>
+                    <span>Lateral eye offset (Parallax test)</span>
                     <span className="font-mono text-amber-300">
                       {profile.eyeLateralOffsetMm > 0 ? '+' : ''}
                       {profile.eyeLateralOffsetMm} mm
@@ -793,7 +793,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
               {/* Shaft Type */}
               <div className="space-y-2">
                 <label className="text-xs font-semibold text-slate-300">
-                  Queue-Oberteil (Deflection / Squirt)
+                  Cue Shaft (Deflection / Squirt)
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   {(['wood', 'low-deflection'] as ShaftType[]).map((st) => (
@@ -811,7 +811,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                       <div className="text-[10px] opacity-80 mt-0.5">
                         {st === 'wood'
                           ? '13 mm Maple · Pro Taper'
-                          : '12 mm Carbon · wenig Versatz'}
+                          : '12 mm Carbon · Low Deflection'}
                       </div>
                     </button>
                   ))}
@@ -821,44 +821,44 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
               {/* Realism & Training Toggles */}
               <div className="p-3.5 rounded-xl bg-slate-900 border border-slate-800 space-y-2.5">
                 <div className="text-xs font-semibold text-white">
-                  Physik, Hilfen &amp; Sound
+                  Physics, Visuals &amp; Audio
                 </div>
                 {(
                   [
                     {
                       key: 'enableThrow',
-                      label: 'Realer Throw (CIT & SIT)',
-                      sub: 'Kugel-Reibung verschiebt Schnitte um bis zu ~4°',
+                      label: 'Realistic Throw (CIT & SIT)',
+                      sub: 'Ball-to-ball friction shifts cut angles by up to ~4°',
                     },
                     {
                       key: 'enableSquirt',
-                      label: 'Queue-Versatz (Squirt)',
-                      sub: 'Seiteneffet lenkt die Weiße je nach Oberteil ab',
+                      label: 'Cue Deflection (Squirt)',
+                      sub: 'Side english deflects the cue ball based on shaft type',
                     },
                     {
                       key: 'showShaftGuides',
-                      label: '13 mm Shaft-Kanten-Vergleich (Orange)',
-                      sub: 'Zeigt Oberteil-Kanten vs. Ghost Ball in der Queue-View',
+                      label: '13 mm Shaft-Edge Guides (Orange)',
+                      sub: 'Shows shaft edge rails vs. Ghost Ball in Cue View',
                     },
                     {
                       key: 'showCuePathPreview',
-                      label: 'Laufweg-Vorschau (9-Ball Ablage)',
-                      sub: 'Zeigt Kurve durch Nachlauf, Rücklauf & Effet vorab',
+                      label: 'Cue-Ball Path Preview (9-Ball Shape)',
+                      sub: 'Previews curve from follow, draw & side spin before shooting',
                     },
                     {
                       key: 'showPositionZone',
-                      label: 'Grüne 9-Ball Ablage-Zone',
-                      sub: 'Trainiert gezielte Stellung der Weißen nach dem Treffer',
+                      label: 'Green 9-Ball Leave Zone',
+                      sub: 'Trains target cue-ball position after pocketing',
                     },
                     {
                       key: 'showMeaslesDots',
-                      label: 'Rote Spin-Punkte (Aramith Pro-Cup)',
-                      sub: 'Macht Nachlauf, Rücklauf & Effet direkt sichtbar',
+                      label: 'Red Spin Dots (Aramith Pro-Cup)',
+                      sub: 'Makes topspin, backspin & english clearly visible',
                     },
                     {
                       key: 'soundEnabled',
-                      label: 'Realistischer Billard-Sound',
-                      sub: 'Kugel-Klack, Banden-Ton & Taschen-Fallen',
+                      label: 'Realistic Billiard Audio',
+                      sub: 'Ball clicks, cushion thuds & pocket drops',
                     },
                   ] as const
                 ).map(({ key, label, sub }) => (
@@ -889,32 +889,32 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                 <div className="p-3 rounded-xl bg-slate-900 border border-slate-800 text-center">
                   <div className="text-lg font-bold text-emerald-400">{potRate}%</div>
                   <div className="text-[10px] text-slate-400">
-                    Versenkt ({stats.pottedShots}/{stats.totalShots})
+                    Potted ({stats.pottedShots}/{stats.totalShots})
                   </div>
                 </div>
                 <div className="p-3 rounded-xl bg-slate-900 border border-slate-800 text-center">
                   <div className="text-lg font-bold text-sky-300">{avgBlindError}°</div>
                   <div className="text-[10px] text-slate-400">
-                    Ø Blind-Fehler ({stats.blindAttempts})
+                    Avg Blind Error ({stats.blindAttempts})
                   </div>
                 </div>
                 <div className="p-3 rounded-xl bg-slate-900 border border-slate-800 text-center">
                   <div className="text-lg font-bold text-amber-300">{stats.bestStreak}</div>
-                  <div className="text-[10px] text-slate-400">Beste Serie</div>
+                  <div className="text-[10px] text-slate-400">Best Streak</div>
                 </div>
               </div>
 
               {/* Breakdown by cut angle */}
               <div className="p-3.5 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
                 <div className="text-xs font-semibold text-white">
-                  Trefferquote nach Schnittwinkel
+                  Pot Rate by Cut Angle
                 </div>
                 {(
                   [
-                    ['straight', 'Gerade (0–15°)'],
-                    ['medium', 'Mittel (15–35°)'],
-                    ['cut', 'Schnitt (35–55°)'],
-                    ['thin', 'Dünn (55°+)'],
+                    ['straight', 'Straight (0–15°)'],
+                    ['medium', 'Medium (15–35°)'],
+                    ['cut', 'Cut (35–55°)'],
+                    ['thin', 'Thin (55°+)'],
                   ] as const
                 ).map(([bucket, label]) => {
                   const s = stats.byAngle[bucket];
@@ -941,7 +941,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                   onClick={onResetStats}
                   className="mt-2 text-[11px] text-rose-400 hover:text-rose-300"
                 >
-                  Statistik zurücksetzen
+                  Reset Stats
                 </button>
               </div>
 
@@ -949,11 +949,10 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
               <div className="p-3.5 rounded-xl bg-slate-900 border border-slate-800 space-y-2.5">
                 <div>
                   <div className="text-xs font-semibold text-white">
-                    MacBook ↔ Smartphone Sync (100 % kostenlos)
+                    MacBook ↔ Smartphone Sync (100% Free)
                   </div>
                   <div className="text-[11px] text-slate-400">
-                    Übertrage Profil, gespeicherte Problemstöße &amp; Statistik per
-                    Zwischenablage zwischen deinen Geräten.
+                    Transfer your profile, saved shots &amp; stats via clipboard between devices.
                   </div>
                 </div>
                 <div className="flex gap-2">
@@ -962,7 +961,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                     onClick={handleExportCopy}
                     className="flex-1 py-1.5 px-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium flex items-center justify-center gap-1.5"
                   >
-                    <Copy className="w-3.5 h-3.5" /> Export kopieren
+                    <Copy className="w-3.5 h-3.5" /> Copy Export
                   </button>
                   <button
                     type="button"
@@ -970,14 +969,14 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                     disabled={!backupText.trim()}
                     className="flex-1 py-1.5 px-2.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 disabled:opacity-40 border border-sky-400/40 text-sky-200 text-xs font-medium flex items-center justify-center gap-1.5"
                   >
-                    <Upload className="w-3.5 h-3.5" /> Importieren
+                    <Upload className="w-3.5 h-3.5" /> Import
                   </button>
                 </div>
                 <textarea
                   rows={3}
                   value={backupText}
                   onChange={(e) => setBackupText(e.target.value)}
-                  placeholder="Exportierten Sync-Code hier einfügen..."
+                  placeholder="Paste exported sync JSON here..."
                   className="w-full rounded-lg bg-slate-950 border border-slate-800 p-2 text-[10px] font-mono text-slate-300 focus:outline-none focus:border-sky-400"
                 />
                 {backupStatus && (

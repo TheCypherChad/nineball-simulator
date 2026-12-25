@@ -951,11 +951,12 @@ export class SceneManager {
       const ux = vx / vLen;
       const uz = vz / vLen;
 
-      // Crouch just behind the Ghost Ball along the pocket-to-object line
-      const backDist = 0.42;
+      // Stand comfortably behind the Object Ball along the pocket-to-object line
+      // for a clear direct line of sight through the contact point into the pocket
+      const backDist = 0.74;
       targetPos.set(
         obj.x - ux * backDist,
-        0.165,
+        0.255,
         obj.z - uz * backDist
       );
       // Look straight through the object ball contact point toward the pocket mouth

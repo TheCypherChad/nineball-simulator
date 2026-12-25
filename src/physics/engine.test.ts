@@ -23,7 +23,7 @@ describe('3D Pool Physics Engine', () => {
   it('produces exact 30-degree half-ball fractional aiming', () => {
     const f0 = computeFractionInfo(0, 0);
     expect(f0.overlapPercent).toBe(100);
-    expect(f0.label).toContain('Voll');
+    expect(f0.label).toContain('Full');
 
     const f30 = computeFractionInfo((30 * Math.PI) / 180, 1);
     expect(f30.overlapPercent).toBe(50);
@@ -227,40 +227,40 @@ describe('3D Pool Physics Engine', () => {
     const obj = createBall(1, 0.3, 0);
     const tip13mm = 0.013;
 
-    // Stufe 1 (0–4°): Center -> Contact Point
+    // Stage 1 (0–4°): Center -> Contact Point
     const s1 = computeSvbShaftAim(obj, 0, 1.0, 'straight', tip13mm);
     expect(s1.referenceEdge).toBe('center');
-    expect(s1.shortCue).toContain('Stufe 1');
+    expect(s1.shortCue).toContain('Stage 1');
 
-    // Stufe 2 (4–15°): Inside Edge -> Contact Point
+    // Stage 2 (4–15°): Inside Edge -> Contact Point
     const s2 = computeSvbShaftAim(obj, 0, 10.0, 'left', tip13mm);
     expect(s2.referenceEdge).toBe('shaft-left');
-    expect(s2.shortCue).toContain('Stufe 2');
+    expect(s2.shortCue).toContain('Stage 2');
 
-    // Stufe 3 (15–23°): Outside Edge -> Outer Edge
+    // Stage 3 (15–23°): Outside Edge -> Outer Edge
     const s3 = computeSvbShaftAim(obj, 0, 20.0, 'left', tip13mm);
     expect(s3.referenceEdge).toBe('shaft-right');
-    expect(s3.shortCue).toContain('Stufe 3');
+    expect(s3.shortCue).toContain('Stage 3');
 
-    // Stufe 4 (23–31°): Center -> Outer Edge
+    // Stage 4 (23–31°): Center -> Outer Edge
     const s4 = computeSvbShaftAim(obj, 0, 28.0, 'left', tip13mm);
     expect(s4.referenceEdge).toBe('center');
-    expect(s4.shortCue).toContain('Stufe 4');
+    expect(s4.shortCue).toContain('Stage 4');
 
-    // Stufe 5 (31–39°): Inside Edge -> Outer Edge
+    // Stage 5 (31–39°): Inside Edge -> Outer Edge
     const s5 = computeSvbShaftAim(obj, 0, 37.0, 'left', tip13mm);
     expect(s5.referenceEdge).toBe('shaft-left');
     expect(s5.usesCueBallEdge).toBe(false);
-    expect(s5.shortCue).toContain('Stufe 5');
+    expect(s5.shortCue).toContain('Stage 5');
 
-    // Stufe 6 (>39°): Inside Edge of Cue Ball (pink)
+    // Stage 6 (>39°): Inside Edge of Cue Ball (pink)
     const s6 = computeSvbShaftAim(obj, 0, 52.0, 'left', tip13mm);
     expect(s6.referenceEdge).toBe('cueball-left');
     expect(s6.usesCueBallEdge).toBe(true);
-    expect(s6.shortCue).toContain('Stufe 6');
+    expect(s6.shortCue).toContain('Stage 6');
   });
 
-  it('pockets all 4 SVB drills and maps Parcours balls 1..6 1:1 to Stufe 1..6 cleanly on 7ft Brunswick table', () => {
+  it('pockets all 4 SVB drills and maps Parcours balls 1..6 1:1 to Stage 1..6 cleanly on 7ft Brunswick table', () => {
     const brunswick7 = buildTableGeometry('7ft', 'brunswick');
     const svbIds = [
       'svb-stage-1-low',
@@ -307,7 +307,7 @@ describe('3D Pool Physics Engine', () => {
         const analysis = computeAimAnalysis(step.balls, brunswick7, ob, pocket, shotOpts)!;
         expect(analysis).not.toBeNull();
         if (id === 'svb-video-arc') {
-          expect(analysis.svb.shortCue).toContain(`Stufe ${idx + 1}`);
+          expect(analysis.svb.shortCue).toContain(`Stage ${idx + 1}`);
         }
         const sim = simulateShotHeadless(
           step.balls,
@@ -349,14 +349,14 @@ describe('3D Pool Physics Engine', () => {
         expect(analysis.svb.targetZone).toBe(meta.targetZone);
         expect(analysis.svb.cuePosition).toBe(meta.cuePosition);
         if (meta.targetZone === 'contact') {
-          expect(analysis.svb.compactCue).toContain('Kontaktpunkt');
+          expect(analysis.svb.compactCue).toContain('Contact Point');
         } else if (meta.targetZone === 'outer-edge') {
           expect(
-            analysis.svb.compactCue.includes('Rechte Kante') ||
-              analysis.svb.compactCue.includes('Linke Kante')
+            analysis.svb.compactCue.includes('Right Edge') ||
+              analysis.svb.compactCue.includes('Left Edge')
           ).toBe(true);
         } else {
-          expect(analysis.svb.compactCue).toContain('Weiße');
+          expect(analysis.svb.compactCue).toContain('Cue Ball');
         }
         expect(['left', 'center', 'right', 'cueball']).toContain(
           analysis.svb.ferruleSide

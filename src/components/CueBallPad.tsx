@@ -49,9 +49,9 @@ export const CueBallPad: React.FC<CueBallPadProps> = ({
     : '0.0';
 
   const verticalLabel =
-    tipY > 0.25 ? 'Nachlauf (Topspin)' : tipY < -0.25 ? 'Rücklauf (Draw)' : 'Mitte (Stun)';
+    tipY > 0.25 ? 'Follow (Topspin)' : tipY < -0.25 ? 'Draw (Backspin)' : 'Center (Stun)';
   const sideLabel =
-    tipX > 0.15 ? 'Rechtseffet' : tipX < -0.15 ? 'Linkseffet' : 'Kein Seiteneffet';
+    tipX > 0.15 ? 'Right English' : tipX < -0.15 ? 'Left English' : 'No Side Spin';
 
   return (
     <div
@@ -61,7 +61,7 @@ export const CueBallPad: React.FC<CueBallPadProps> = ({
       <div className="flex items-center justify-between mb-2">
         <div>
           <h3 className="text-xs font-semibold uppercase tracking-wider text-sky-300">
-            Treffpunkt &amp; Effet
+            Cue Ball Spin &amp; Tip
           </h3>
           <p className="text-[11px] text-slate-400">
             {verticalLabel} · {sideLabel}
@@ -118,28 +118,28 @@ export const CueBallPad: React.FC<CueBallPadProps> = ({
           onClick={() => onChangeTip(0, 0.75)}
           className="text-[11px] py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200"
         >
-          Nachlauf
+          Follow
         </button>
         <button
           type="button"
           onClick={() => onChangeTip(0, 0)}
           className="text-[11px] py-1 rounded-lg bg-sky-600/30 hover:bg-sky-600/45 border border-sky-500/40 text-sky-200 flex items-center justify-center gap-1"
         >
-          <RotateCcw className="w-3 h-3" /> Mitte
+          <RotateCcw className="w-3 h-3" /> Center
         </button>
         <button
           type="button"
           onClick={() => onChangeTip(0, -0.75)}
           className="text-[11px] py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200"
         >
-          Rücklauf
+          Draw
         </button>
       </div>
 
       {/* Cue Elevation */}
       <div className="space-y-1">
         <div className="flex justify-between text-[11px] text-slate-300">
-          <span>Queue-Neigung (Elevation)</span>
+          <span>Cue Elevation</span>
           <span className="font-mono text-sky-300">{elevationDeg}°</span>
         </div>
         <input
@@ -156,7 +156,7 @@ export const CueBallPad: React.FC<CueBallPadProps> = ({
       {/* Live Squirt feedback for Wood vs Low-Deflection */}
       {Math.abs(tipX) > 0.05 && (
         <div className="mt-2.5 px-2.5 py-1.5 rounded-lg bg-amber-500/15 border border-amber-400/30 text-[11px] text-amber-200">
-          {shaft.shortLabel}: Squirt-Versatz ca.{' '}
+          {shaft.shortLabel}: Squirt deflection approx.{' '}
           <span className="font-mono font-semibold">{squirtDeg}°</span>
         </div>
       )}

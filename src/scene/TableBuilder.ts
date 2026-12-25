@@ -183,7 +183,7 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
     new THREE.ExtrudeGeometry(slateShape, {
       depth: slateDepth,
       bevelEnabled: false,
-      curveSegments: 16,
+      curveSegments: 32,
     })
   );
 
@@ -270,17 +270,28 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
     const undercut = 0.011; // Real K-55 lower shadow undercut (11 mm back from nose)
     const topBevel = 0.007; // Upper cloth bevel from nose back to flat rail lip
 
-    // Helper to shift front edge backward away from playfield (-inwardNormal)
-    const shiftBack = (p: [number, number], dist: number): [number, number] => [
-      p[0] - inx * dist,
-      p[1] - inz * dist,
-    ];
+    // Project undercut & topBevel ALONG the exact jaw miter vectors (fl->bl and fr->br)
+    // so that every pocket jaw face is 100% COPLANAR (zero twisted quads or diagonal slits!)
+    const shiftAlongJaw = (
+      front: [number, number],
+      back: [number, number],
+      perpDist: number
+    ): [number, number] => {
+      const vx = back[0] - front[0];
+      const vz = back[1] - front[1];
+      const perpDepth = -(vx * inx + vz * inz);
+      if (perpDepth > 1e-4) {
+        const t = Math.min(0.85, perpDist / perpDepth);
+        return [front[0] + vx * t, front[1] + vz * t];
+      }
+      return [front[0] - inx * perpDist, front[1] - inz * perpDist];
+    };
 
     // 3 stacked quadrilateral rings (Bottom y=0, Nose y=noseY, Top y=topY)
-    const bFL = shiftBack(fl, undercut);
-    const bFR = shiftBack(fr, undercut);
-    const tFL = shiftBack(fl, topBevel);
-    const tFR = shiftBack(fr, topBevel);
+    const bFL = shiftAlongJaw(fl, bl, undercut);
+    const bFR = shiftAlongJaw(fr, br, undercut);
+    const tFL = shiftAlongJaw(fl, bl, topBevel);
+    const tFR = shiftAlongJaw(fr, br, topBevel);
 
     // 12 vertices: 0..3 bottom, 4..7 nose, 8..11 top
     const pts: Array<[number, number, number]> = [
@@ -549,8 +560,8 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
       bevelEnabled: true,
       bevelThickness: railBevel,
       bevelSize: railBevel,
-      bevelSegments: 1,
-      curveSegments: 14,
+      bevelSegments: 2,
+      curveSegments: 32,
     })
   );
 
@@ -575,8 +586,8 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
       bevelEnabled: true,
       bevelThickness: railBevel,
       bevelSize: railBevel,
-      bevelSegments: 1,
-      curveSegments: 14,
+      bevelSegments: 2,
+      curveSegments: 32,
     })
   );
 
@@ -587,29 +598,29 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
     // Deep dark leather pocket sleeve extending DOWN through the carved slate hole
     const linerHeight = 0.145;
     const linerWallGeo = track(
-      new THREE.CylinderGeometry(holeR, holeR * 0.88, linerHeight, 18, 1, true)
+      new THREE.CylinderGeometry(holeR - 0.0006, holeR * 0.88, linerHeight, 36, 1, true)
     );
     const linerWall = new THREE.Mesh(linerWallGeo, pocketLeatherMat);
     linerWall.position.set(pocket.dropX, -linerHeight / 2 + 0.0005, pocket.dropZ);
     group.add(linerWall);
 
-    const linerFloorGeo = track(new THREE.CircleGeometry(holeR * 0.89, 16));
+    const linerFloorGeo = track(new THREE.CircleGeometry(holeR * 0.89, 32));
     const linerFloor = new THREE.Mesh(linerFloorGeo, pocketLeatherMat);
     linerFloor.rotation.x = -Math.PI / 2;
     linerFloor.position.set(pocket.dropX, -linerHeight + 0.002, pocket.dropZ);
     group.add(linerFloor);
 
-    // Subtle recessed black rubber pocket liner lip flush inside the outer metal casting opening
+    // Subtle recessed black rubber pocket liner lip cleanly inside the outer metal casting opening (no z-fighting)
     const ox = pocket.isCorner ? Math.sign(pocket.dropX) : 0;
     const oz = Math.sign(pocket.dropZ);
     const outTheta = Math.atan2(ox, oz);
     const arcLen = pocket.isCorner ? Math.PI * 1.15 : Math.PI * 1.05;
     const partialLipGeo = track(
       new THREE.CylinderGeometry(
-        holeR + 0.001,
-        holeR + 0.001,
-        railTopY + 0.003,
-        16,
+        holeR - 0.0008,
+        holeR - 0.0008,
+        railTopY + 0.001,
+        36,
         1,
         true,
         outTheta - arcLen / 2,
@@ -617,7 +628,7 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
       )
     );
     const partialLip = new THREE.Mesh(partialLipGeo, pocketLeatherMat);
-    partialLip.position.set(pocket.dropX, (railTopY + 0.003) / 2 - 0.002, pocket.dropZ);
+    partialLip.position.set(pocket.dropX, (railTopY + 0.001) / 2 - 0.002, pocket.dropZ);
     group.add(partialLip);
 
     // Mount the exact flush Brunswick brushed-nickel casting (zero floating/protruding plates!)
@@ -641,7 +652,7 @@ export function buildTable3D(table: TableGeometry): BuiltTable3D {
     }
 
     // Delicate hairline target indicator ring recessed inside the active target pocket
-    const ringGeo = track(new THREE.RingGeometry(holeR * 0.89, holeR * 0.96, 24));
+    const ringGeo = track(new THREE.RingGeometry(holeR * 0.89, holeR * 0.96, 36));
     const ringMat = track(
       new THREE.MeshBasicMaterial({
         color: '#38bdf8',

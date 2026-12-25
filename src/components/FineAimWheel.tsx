@@ -60,7 +60,7 @@ export const FineAimWheel: React.FC<FineAimWheelProps> = ({
       <button
         type="button"
         onClick={() => nudgeDeg(-0.25)}
-        title="0,25° nach links (Pfeil links)"
+        title="0.25° left (Left Arrow)"
         className="w-7 h-7 flex items-center justify-center rounded-full bg-slate-800/80 hover:bg-slate-700 active:scale-95 text-slate-200 transition"
       >
         <ChevronLeft className="w-4 h-4" />
@@ -72,7 +72,7 @@ export const FineAimWheel: React.FC<FineAimWheelProps> = ({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         className="relative w-36 sm:w-48 h-7 rounded-full bg-slate-900/90 border border-slate-700/60 overflow-hidden cursor-ew-resize flex items-center justify-center touch-none"
-        title="Feinzielen: Wischen oder Ziehen"
+        title="Fine aim: drag or swipe"
       >
         {/* Sliding micrometer ticks */}
         <div
@@ -93,14 +93,14 @@ export const FineAimWheel: React.FC<FineAimWheelProps> = ({
         {/* Center hairline */}
         <div className="relative z-10 w-[2px] h-5 bg-sky-400 rounded-full shadow-[0_0_6px_rgba(56,189,248,0.8)] pointer-events-none" />
         <span className="absolute bottom-0.5 right-2 text-[9px] uppercase tracking-wider text-slate-400/80 font-medium pointer-events-none">
-          Fein
+          Fine
         </span>
       </div>
 
       <button
         type="button"
         onClick={() => nudgeDeg(0.25)}
-        title="0,25° nach rechts (Pfeil rechts)"
+        title="0.25° right (Right Arrow)"
         className="w-7 h-7 flex items-center justify-center rounded-full bg-slate-800/80 hover:bg-slate-700 active:scale-95 text-slate-200 transition"
       >
         <ChevronRight className="w-4 h-4" />

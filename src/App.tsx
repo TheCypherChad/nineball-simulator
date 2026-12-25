@@ -113,7 +113,7 @@ export function App() {
     BUILTIN_DRILLS[0].id
   );
   const [sequenceSteps, setSequenceSteps] = useState<DrillSequenceStep[] | null>(null);
-  const [sequenceTitle, setSequenceTitle] = useState<string>('Parcours');
+  const [sequenceTitle, setSequenceTitle] = useState<string>('Course');
   const [focusStage, setFocusStage] = useState<SvbStageNumber | null>(null);
   const [sequenceIndex, setSequenceIndex] = useState(0);
   const [sequenceCompleted, setSequenceCompleted] = useState<number[]>([]);
@@ -395,11 +395,11 @@ export function App() {
       });
       const fakeDrill: DrillDefinition = {
         id: 'shared-shot',
-        name: 'Geteilter Stoß',
+        name: 'Shared Shot',
         category: '9-Ball',
-        difficulty: 'Mittel',
-        description: 'Über Link geteilte Tischlage',
-        tip: 'Geteilter Problemstoß geladen – drücke R zum Wiederholen.',
+        difficulty: 'Medium',
+        description: 'Table layout shared via link',
+        tip: 'Shared shot loaded — press R to repeat.',
         targetPocketId: shared.targetPocketId,
         targetBallId: shared.balls.find((b) => b.id > 0)?.id ?? 1,
         recommendedSpeed: 2.0,
@@ -421,7 +421,7 @@ export function App() {
         shared.targetPocketId,
         trainingMode
       );
-      showToast('Geteilter Stoß aus Link geladen!');
+      showToast('Shared shot loaded from link!');
     } else {
       orientAimTowardTarget(
         ballsRef.current,
@@ -566,7 +566,7 @@ export function App() {
         setLockedPocketId(pid);
         setBlindEval(null);
         setLastShotEvents(null);
-        showToast(`Zieltasche gewählt: ${pid}`);
+        showToast(`Target pocket: ${pid}`);
       },
       onSelectBall: (bid) => {
         setPreferredBallId(bid);
@@ -602,7 +602,7 @@ export function App() {
             setAimAngle(an ? an.compensatedAimAngle : direct);
           }
         }
-        showToast(`Zielkugel gewählt: Kugel ${bid}`);
+        showToast(`Target ball: Ball ${bid}`);
       },
       onMoveBall: handleMoveBall,
     });
@@ -706,7 +706,7 @@ export function App() {
           setLastShotEvents(finishedEvents);
 
           if (wasReplay) {
-            showToast('Zeitlupe-Replay beendet.');
+            showToast('Slow-mo replay finished.');
           } else {
             const ctx = preShotContextRef.current;
             if (ctx && finishedEvents) {
@@ -761,7 +761,7 @@ export function App() {
                   if (nextIdx < seq.steps.length) {
                     const nextStep = seq.steps[nextIdx];
                     showToast(
-                      `Kugel ${currentStep.targetBallId} versenkt! Weiter zu Kugel ${nextStep.targetBallId} (Weiße zurück am Start).`
+                      `Ball ${currentStep.targetBallId} potted! Next up: Ball ${nextStep.targetBallId} (cue ball reset).`
                     );
                     clearSequenceTimer();
                     sequenceTimerRef.current = window.setTimeout(() => {
@@ -780,8 +780,8 @@ export function App() {
                     const isFocus = seq.focusStage !== null;
                     showToast(
                       isFocus
-                        ? `10er-Fokus Stufe ${seq.focusStage} komplett geschafft! 10 neue Lagen werden generiert...`
-                        : 'SVB-Parcours 6/6 komplett geschafft! Weiße zurück am Start (Kugel 1).'
+                        ? `10-Shot Focus Stage ${seq.focusStage} complete! Generating 10 fresh layouts...`
+                        : 'SVB 6-Stage Course 6/6 complete! Resetting to Ball 1.'
                     );
                     clearSequenceTimer();
                     sequenceTimerRef.current = window.setTimeout(() => {
@@ -815,8 +815,8 @@ export function App() {
                 } else {
                   showToast(
                     finishedEvents.cueScratched
-                      ? `Foul! Weiße automatisch zurück am Start für Kugel ${currentStep.targetBallId}.`
-                      : `Daneben – Weiße automatisch zurück am Start für Kugel ${currentStep.targetBallId}!`
+                      ? `Scratch! Resetting cue ball for Ball ${currentStep.targetBallId}.`
+                      : `Missed — resetting cue ball for Ball ${currentStep.targetBallId}!`
                   );
                   clearSequenceTimer();
                   sequenceTimerRef.current = window.setTimeout(() => {
@@ -833,19 +833,19 @@ export function App() {
                   }, 1150);
                 }
               } else if (finishedEvents.cueScratched) {
-                showToast('Foul! Die Weiße ist gefallen – Taste R für Reset.');
+                showToast('Scratch! Cue ball pocketed — press R to reset.');
               } else if (pottedTarget && landedInZone) {
-                showToast('Sauber versenkt + perfekte 9-Ball-Ablage in der Zielzone!');
+                showToast('Clean pot + perfect 9-ball shape in the leave zone!');
               } else if (pottedTarget) {
                 showToast(
                   finishedEvents.jawHits > 0
-                    ? 'Versenkt (über die Taschenecke)!'
-                    : 'Sauber versenkt!'
+                    ? 'Potted (off the pocket jaw)!'
+                    : 'Clean pot!'
                 );
               } else if (finishedEvents.jawHits > 0) {
-                showToast('An der Taschenecke geklappert – schau dir das 0,25× Replay an!');
+                showToast('Rattled the jaws — check the 0.25× slow-mo replay!');
               } else if (finishedEvents.firstHitBallId === null) {
-                showToast('Objektball verfehlt – probier das 0,25× Replay oder Reset (R).');
+                showToast('Missed the object ball — try 0.25× replay or Reset (R).');
               }
             }
           }
@@ -916,7 +916,7 @@ export function App() {
       if (isSimulating || editMode || strokeAnimRef.current.phase !== 'idle') return;
       const cue = ballsRef.current.find((b) => b.id === 0 && !b.pocketed);
       if (!cue) {
-        showToast('Die Weiße ist nicht auf dem Tisch – bitte Reset (R) drücken.');
+        showToast('Cue ball is off the table — press R to reset.');
         return;
       }
 
@@ -1012,7 +1012,7 @@ export function App() {
     soundEngine.playCueStrike(saved.shot.speed);
     strikeCueBall(cue, saved.shot);
     simRunningRef.current = true;
-    showToast('0,25× Zeitlupe – du kannst währenddessen die Kamera wechseln!');
+    showToast('0.25× Slow-Mo Replay — switch cameras freely!');
   }, [clearSequenceTimer, isSimulating, editMode, showToast]);
 
   // Reveal Blind Aim without shooting
@@ -1042,8 +1042,8 @@ export function App() {
       );
       showToast(
         useThrowComp
-          ? 'Auf Throw-korrigierte Linie ausgerichtet'
-          : 'Exakt auf Ideallinie ausgerichtet'
+          ? 'Aligned to throw-compensated line'
+          : 'Aligned to geometric ideal line'
       );
     },
     [aimAnalysis, trainingMode, quizGuess, showToast]
@@ -1082,13 +1082,13 @@ export function App() {
     lockedPocketId,
   ]);
 
-  // Generate Random Training Shot (key N / Zufall button)
+  // Generate Random Training Shot (key N / Random button)
   const handleGenerateRandomShot = useCallback(
     (filterOverride?: RandomShotFilter) => {
       clearSequenceTimer();
       setSequenceSteps(null);
       setFocusStage(null);
-      setSequenceTitle('Parcours');
+      setSequenceTitle('Course');
       setSequenceIndex(0);
       setSequenceCompleted([]);
       setQuizGuess(null);
@@ -1154,7 +1154,7 @@ export function App() {
       setQuizGuess(null);
       setActiveDrillId(`focus-stage-${stage}`);
       setFocusStage(stage);
-      setSequenceTitle(`Fokus · ${meta.compactLabel}`);
+      setSequenceTitle(`Focus · ${meta.compactLabel}`);
       setSequenceSteps(steps);
       setSequenceCompleted([]);
       setPositionZone(null);
@@ -1165,18 +1165,18 @@ export function App() {
       sceneRef.current?.resetStandingOrbit();
       loadSequenceStep(steps, 0, tableGeometry, nextMode);
       showToast(
-        `10er-Fokus gestartet: ${meta.compactLabel} (${meta.angleRangeLabel}) – 10 variierte Lagen!`
+        `10-Shot Focus started: ${meta.compactLabel} (${meta.angleRangeLabel}) — 10 varied layouts!`
       );
     },
     [clearSequenceTimer, tableGeometry, trainingMode, loadSequenceStep, showToast]
   );
 
-  // Generate next balanced random shot for the Stufen-Quiz
+  // Generate next balanced random shot for the Stage Quiz
   const handleNextQuizShot = useCallback(() => {
     clearSequenceTimer();
     setSequenceSteps(null);
     setFocusStage(null);
-    setSequenceTitle('Parcours');
+    setSequenceTitle('Course');
     setSequenceIndex(0);
     setSequenceCompleted([]);
     simRunningRef.current = false;
@@ -1196,7 +1196,7 @@ export function App() {
     setResetSnapshot(cloneBalls(generated.balls));
     setPositionZone(null);
     setActiveDrillId('quiz');
-    setActiveTip('Stufen-Quiz: Schau erst den Winkel an (Taste 2/5) und tippe deine Stufe!');
+    setActiveTip('Stage Quiz: read the angle first (Key 2/5) and pick your ferrule reference!');
     setLockedPocketId(generated.targetPocketId);
     setPreferredBallId(generated.targetBallId);
     setShotSpeed(2.0);
@@ -1231,9 +1231,9 @@ export function App() {
         streak: isCorrect ? prev.streak + 1 : 0,
       }));
       if (isCorrect) {
-        showToast(`Richtig! ${aimAnalysis.svb.compactCue} (${aimAnalysis.fraction.cutAngleDeg.toFixed(1)}°)`);
+        showToast(`Correct! ${aimAnalysis.svb.compactCue} (${aimAnalysis.fraction.cutAngleDeg.toFixed(1)}°)`);
       } else {
-        showToast(`Richtig wäre: ${aimAnalysis.svb.compactCue} (${aimAnalysis.fraction.cutAngleDeg.toFixed(1)}°)`);
+        showToast(`Correct answer: ${aimAnalysis.svb.compactCue} (${aimAnalysis.fraction.cutAngleDeg.toFixed(1)}°)`);
       }
     },
     [aimAnalysis, quizGuess, showToast]
@@ -1249,7 +1249,7 @@ export function App() {
       strokeAnimRef.current.phase = 'idle';
       setActiveDrillId(drill.id);
       setFocusStage(null);
-      setSequenceTitle('Parcours');
+      setSequenceTitle('Course');
       setQuizGuess(null);
       setPositionZone(instantiatePositionZone(drill.positionZone, tableGeometry));
       setShotSpeed(drill.recommendedSpeed);
@@ -1263,7 +1263,7 @@ export function App() {
         setSequenceCompleted([]);
         loadSequenceStep(drill.sequenceSteps, 0, tableGeometry, trainingMode);
         showToast(
-          'SVB-Parcours gestartet: Immer 1 Kugel (1→6), Weiße legt sich nach jedem Stoß automatisch zurück!'
+          'SVB 6-Stage Course started: 1 ball at a time (1→6), cue ball resets automatically!'
         );
         return;
       }
@@ -1304,8 +1304,11 @@ export function App() {
   const handleLoadFullRack = useCallback(() => {
     clearSequenceTimer();
     setSequenceSteps(null);
+    setFocusStage(null);
+    setSequenceTitle('Course');
     setSequenceIndex(0);
     setSequenceCompleted([]);
+    setQuizGuess(null);
     simRunningRef.current = false;
     isReplayRunRef.current = false;
     timeScaleRef.current = 1.0;
@@ -1316,7 +1319,7 @@ export function App() {
     setResetSnapshot(cloneBalls(rack));
     setPositionZone(null);
     setActiveDrillId('full-9ball');
-    setActiveTip('Volles 9-Ball-Rack aufgebaut – nutze max. Power für den Anstoß!');
+    setActiveTip('Full 9-ball rack set up — use max power for the break!');
     setLockedPocketId(null);
     setPreferredBallId(1);
     setShotSpeed(4.8);
@@ -1341,9 +1344,9 @@ export function App() {
         id: `custom-${Date.now()}`,
         name,
         category: '9-Ball',
-        difficulty: 'Mittel',
-        description: 'Eigener gespeicherter Problemstoß',
-        tip: 'Eigener Problemstoß – mit Taste R beliebig oft wiederholen.',
+        difficulty: 'Medium',
+        description: 'Custom saved practice shot',
+        tip: 'Custom shot — press R anytime to repeat.',
         targetPocketId: lockedPocketId ?? 'TR',
         targetBallId: preferredBallId ?? firstObj,
         recommendedSpeed: shotSpeed,
@@ -1358,7 +1361,7 @@ export function App() {
       setCustomDrills(updated);
       saveCustomDrills(updated);
       setActiveDrillId(newDrill.id);
-      showToast(`Problemstoß „${name}“ gespeichert!`);
+      showToast(`Saved shot “${name}”!`);
     },
     [tableGeometry, lockedPocketId, preferredBallId, shotSpeed, customDrills, showToast]
   );
@@ -1381,7 +1384,7 @@ export function App() {
           (b) => b.id > 0 && !b.pocketed && b.id !== ballId
         );
         if (objsRemaining.length === 0) {
-          showToast('Mindestens 1 Objektball muss auf dem Tisch bleiben.');
+          showToast('At least 1 object ball must remain on the table.');
           return;
         }
         next = ballsRef.current.filter((b) => b.id !== ballId);
@@ -1430,10 +1433,10 @@ export function App() {
           lockedPocketId,
           'blind'
         );
-        showToast('Blind-Modus: Schau erst mit „Kontakt“ (5) den Treffpunkt an, dann zielen!');
+        showToast('Blind Mode: check Contact View (Key 5) first, then aim!');
       } else if (nextMode === 'quiz') {
         handleNextQuizShot();
-        showToast('Stufen-Quiz: Erkenne zuerst die Stufe – dann wird aufgelöst und du kannst stoßen!');
+        showToast('Stage Quiz: identify the stage first, then shoot!');
       } else {
         setQuizGuess(null);
       }
@@ -1511,9 +1514,9 @@ export function App() {
     shotSpeed < 1.3
       ? 'Soft'
       : shotSpeed < 2.4
-        ? 'Mittel'
+        ? 'Medium'
         : shotSpeed < 3.6
-          ? 'Fest'
+          ? 'Firm'
           : 'Power';
 
   const hideTelemetry =
@@ -1538,10 +1541,10 @@ export function App() {
             <div className="flex items-center rounded-full bg-slate-950/80 border border-slate-700/70 backdrop-blur-md p-0.5 shadow-lg">
               {(
                 [
-                  { id: 'learn', label: 'Lern' },
+                  { id: 'learn', label: 'Learn' },
                   { id: 'blind', label: 'Blind' },
                   { id: 'quiz', label: 'Quiz' },
-                  { id: 'free', label: 'Frei' },
+                  { id: 'free', label: 'Free' },
                 ] as const
               ).map(({ id, label }) => (
                 <button
@@ -1572,11 +1575,11 @@ export function App() {
                 setTablePrefs(next);
                 saveTablePrefs(next);
                 showToast(
-                  `Tisch gewechselt: ${nextSize === '7ft' ? '7-ft Barbox' : '9-ft Turnier'}`
+                  `Table switched: ${nextSize === '7ft' ? '7-ft Barbox' : '9-ft Tournament'}`
                 );
               }}
               className="px-2.5 py-1.5 rounded-full bg-slate-950/80 hover:bg-slate-900 border border-slate-700/70 backdrop-blur-md text-[11px] font-bold text-sky-300 shadow-lg transition"
-              title="Schnell zwischen 7-ft und 9-ft wechseln"
+              title="Quick switch between 7-ft and 9-ft"
             >
               {tablePrefs.tableSize}
             </button>
@@ -1589,11 +1592,11 @@ export function App() {
                   : handleGenerateRandomShot()
               }
               className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/45 backdrop-blur-md text-[11px] font-bold text-emerald-200 shadow-lg transition"
-              title="Neuer Zufallsstoß (Taste N)"
+              title="Generate new random shot (Key N)"
             >
               <Shuffle className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">
-                {trainingMode === 'quiz' ? 'Nächste' : 'Zufall'}
+                {trainingMode === 'quiz' ? 'Next' : 'Random'}
               </span>
             </button>
 
@@ -1603,7 +1606,7 @@ export function App() {
                 handleUpdateProfile({ soundEnabled: !profile.soundEnabled })
               }
               className="p-1.5 rounded-full bg-slate-950/80 hover:bg-slate-900 border border-slate-700/70 backdrop-blur-md text-slate-300 hover:text-white shadow-lg transition"
-              title={profile.soundEnabled ? 'Sound stummschalten' : 'Sound aktivieren'}
+              title={profile.soundEnabled ? 'Mute sound' : 'Enable sound'}
             >
               {profile.soundEnabled ? (
                 <Volume2 className="w-3.5 h-3.5 text-sky-300" />
@@ -1613,16 +1616,16 @@ export function App() {
             </button>
           </div>
 
-          {/* Right: 5 Camera Pills (incl. Kontakt!) + Menu Button */}
+          {/* Right: 5 Camera Pills (incl. Contact!) + Menu Button */}
           <div className="pointer-events-auto flex items-center gap-1.5">
             <div className="flex items-center rounded-full bg-slate-950/80 border border-slate-700/70 backdrop-blur-md p-0.5 shadow-lg">
               {(
                 [
-                  { id: 'queue', label: 'Queue', key: '1' },
+                  { id: 'queue', label: 'Cue', key: '1' },
                   { id: 'standing', label: `${profile.heightCm}cm`, key: '2' },
-                  { id: 'contact', label: 'Kontakt', key: '5' },
+                  { id: 'contact', label: 'Contact', key: '5' },
                   { id: 'topdown', label: 'Top', key: '3' },
-                  { id: 'pocket', label: 'Tasche', key: '4' },
+                  { id: 'pocket', label: 'Pocket', key: '4' },
                 ] as const
               ).map(({ id, label, key }) => (
                 <button
@@ -1632,7 +1635,7 @@ export function App() {
                     if (id === 'standing') sceneRef.current?.resetStandingOrbit();
                     setCameraMode(id);
                   }}
-                  title={`Kamera ${label} (Taste ${key})`}
+                  title={`Camera: ${label} (Key ${key})`}
                   className={`px-2 sm:px-2.5 py-1 rounded-full text-[11px] font-medium transition ${
                     cameraMode === id
                       ? 'bg-slate-100 text-slate-950 font-bold'
@@ -1650,12 +1653,12 @@ export function App() {
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-950/85 hover:bg-slate-900 border border-slate-700/80 backdrop-blur-md text-xs font-semibold text-white shadow-lg"
             >
               <Menu className="w-4 h-4 text-sky-400" />
-              <span className="hidden sm:inline">Drills &amp; Profil</span>
+              <span className="hidden sm:inline">Drills &amp; Profile</span>
             </button>
           </div>
         </div>
 
-        {/* LIVE AIMING TELEMETRY PILL (Compact 2-Word Badge + 3-Punkt-Balken!) */}
+        {/* LIVE AIMING TELEMETRY PILL (Compact 2-Part Badge + 3-Point Bar!) */}
         {!hideTelemetry && aimAnalysis && !editMode && (
           <div className="flex justify-center">
             <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-x-2 gap-y-1 px-3 py-1.5 rounded-2xl sm:rounded-full bg-slate-950/85 border border-slate-700/75 backdrop-blur-md shadow-xl text-xs max-w-full">
@@ -1679,7 +1682,7 @@ export function App() {
                     {activeEdgeInfo.compactCue}
                   </span>
 
-                  {/* 3-Punkt-Balken: Links | Mitte | Rechts (exakt wie du die Ferrule vor dir siehst!) */}
+                  {/* 3-Point Ferrule Bar: Left | Center | Right */}
                   {activeEdgeInfo.targetZone !== 'cueball' && (
                     <div
                       className="flex items-center rounded-full bg-slate-900/95 border border-slate-700/80 p-0.5 text-[10px] font-bold"
@@ -1687,9 +1690,9 @@ export function App() {
                     >
                       {(
                         [
-                          { id: 'left', label: 'Links' },
-                          { id: 'center', label: 'Mitte' },
-                          { id: 'right', label: 'Rechts' },
+                          { id: 'left', label: 'Left' },
+                          { id: 'center', label: 'Center' },
+                          { id: 'right', label: 'Right' },
                         ] as const
                       ).map((seg) => {
                         const isActive = activeEdgeInfo.ferruleSide === seg.id;
@@ -1729,7 +1732,7 @@ export function App() {
                     type="button"
                     onClick={() => handleSnapToGhost(true)}
                     className="hidden sm:flex text-amber-300 hover:text-amber-200 font-medium items-center gap-1"
-                    title="Klicken um auf die Throw-/Squirt-korrigierte Linie auszurichten"
+                    title="Click to align to throw/squirt-compensated line"
                   >
                     <Sparkles className="w-3 h-3" />
                     {aimAnalysis.throwShiftDeg > 0 ? '+' : ''}
@@ -1746,7 +1749,7 @@ export function App() {
                       [
                         { id: 'svb', label: 'SVB' },
                         { id: 'ghost', label: 'Ghost' },
-                        { id: 'both', label: 'Beide' },
+                        { id: 'both', label: 'Both' },
                       ] as { id: AimingSystem; label: string }[]
                     ).map((opt) => (
                       <button
@@ -1760,7 +1763,7 @@ export function App() {
                               : 'bg-orange-400 text-slate-950'
                             : 'text-slate-400 hover:text-white'
                         }`}
-                        title={`Zielsystem: ${opt.label}`}
+                        title={`Aiming overlay: ${opt.label}`}
                       >
                         {opt.label}
                       </button>
@@ -1770,9 +1773,9 @@ export function App() {
                     type="button"
                     onClick={() => handleSnapToGhost(true)}
                     className="px-2 py-0.5 rounded-full bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/40 text-sky-200 text-[10px] font-semibold"
-                    title="Exakt auf die echte Trefferlinie (inkl. Throw & Squirt) zentrieren"
+                    title="Snap exactly to the true pocket line (incl. Throw & Squirt)"
                   >
-                    Ausrichten
+                    Align
                   </button>
                 </div>
               )}
@@ -1780,18 +1783,18 @@ export function App() {
           </div>
         )}
 
-        {/* STUFEN-QUIZ CARD (Winkel erkennen vor dem Stoß – direkt mit Links/Mitte/Rechts!) */}
+        {/* STAGE QUIZ CARD (Recognize the angle before shooting — Left/Center/Right!) */}
         {trainingMode === 'quiz' && aimAnalysis && !editMode && (
           <div className="flex justify-center">
             {quizGuess === null ? (
               <div className="pointer-events-auto px-3.5 py-2.5 rounded-2xl bg-slate-950/90 border border-violet-400/45 backdrop-blur-xl shadow-2xl max-w-[94vw] sm:max-w-xl space-y-2">
                 <div className="flex items-center justify-between gap-3">
                   <div className="text-xs font-bold text-white">
-                    Stufen-Quiz: Welche Ferrule-Referenz für diesen Winkel?
+                    Stage Quiz: Which ferrule reference for this cut?
                   </div>
                   {quizStats.total > 0 && (
                     <span className="text-[11px] font-mono text-violet-300 shrink-0">
-                      {quizStats.correct}/{quizStats.total} richtig
+                      {quizStats.correct}/{quizStats.total} correct
                       {quizStats.streak >= 2 ? ` · 🔥${quizStats.streak}` : ''}
                     </span>
                   )}
@@ -1849,13 +1852,13 @@ export function App() {
               >
                 <span className="text-xs font-extrabold">
                   {quizGuess === aimAnalysis.svb.stage
-                    ? `✓ Richtig! ${aimAnalysis.svb.compactCue}`
-                    : `✗ Getippt: ${
+                    ? `✓ Correct! ${aimAnalysis.svb.compactCue}`
+                    : `✗ Picked: ${
                         getStageLabelsForDirection(
                           quizGuess,
                           aimAnalysis.fraction.cutDirection
                         ).compactLabel
-                      } → Richtig: ${aimAnalysis.svb.compactCue}`}
+                      } → Correct: ${aimAnalysis.svb.compactCue}`}
                 </span>
                 <span className="text-[11px] opacity-80 font-mono">
                   ({aimAnalysis.fraction.cutAngleDeg.toFixed(1)}°)
@@ -1865,14 +1868,14 @@ export function App() {
                   onClick={handleNextQuizShot}
                   className="px-2.5 py-1 rounded-full bg-violet-400 hover:bg-violet-300 text-slate-950 text-[11px] font-extrabold transition"
                 >
-                  Nächste Frage →
+                  Next Question →
                 </button>
               </div>
             )}
           </div>
         )}
 
-        {/* SEQUENTIAL DRILL BAR (6-Step SVB Parcours OR 10-Step Focus Drill!) */}
+        {/* SEQUENTIAL DRILL BAR (6-Step SVB Course OR 10-Step Focus Drill!) */}
         {sequenceSteps && !editMode && (
           <div className="flex justify-center">
             <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 px-3 py-1 rounded-full bg-slate-950/85 border border-emerald-500/40 backdrop-blur-md shadow-xl text-[11px]">
@@ -1898,7 +1901,7 @@ export function App() {
                           trainingMode
                         )
                       }
-                      title={`${step.label} – klicken um direkt zu Stoß ${idx + 1} zu springen`}
+                      title={`${step.label} — click to jump to shot ${idx + 1}`}
                       className={`relative w-6 h-6 rounded-full text-[11px] font-extrabold flex items-center justify-center transition border-2 ${
                         isActive
                           ? 'scale-110 border-white shadow-[0_0_10px_rgba(255,255,255,0.65)] text-slate-950'
@@ -1934,7 +1937,7 @@ export function App() {
           <div className="flex justify-center">
             <div className="px-3.5 py-1 rounded-full bg-violet-500/90 text-white text-xs font-bold shadow-lg flex items-center gap-1.5">
               <Rewind className="w-3.5 h-3.5" />
-              0,25× Zeitlupe-Replay · Kameras frei umschaltbar
+              0.25× Slow-Mo Replay · Switch cameras freely
             </div>
           </div>
         )}
@@ -1958,19 +1961,19 @@ export function App() {
                     activeEdgeInfo.usesCueBallEdge ? 'text-pink-300' : 'text-orange-300'
                   }`}
                 >
-                  {activeEdgeInfo.shortCue}
+                  {activeEdgeInfo.compactCue}
                 </div>
               )}
               <div className="text-[11px] opacity-85 mt-0.5">
                 {blindEval.wouldPocket
-                  ? 'Dieser Stoß fällt sauber in die Tasche!'
-                  : 'Mit diesem Zielpunkt würde der Ball vorbeigehen.'}{' '}
+                  ? 'This aim drops cleanly into the pocket!'
+                  : 'With this aim line the ball will miss.'}{' '}
                 <span className="text-sky-300">
                   {activeAimSys === 'svb'
-                    ? '(Blauer Punkt = Kontaktpunkt, Orange/Pink = Kante, Rot/Grün = Dein Ziel)'
+                    ? '(Cyan = Contact Point, Orange/Pink = Edge, Red/Green = Your Aim)'
                     : activeAimSys === 'both'
-                      ? '(Blau = Ghost + Kontaktpunkt, Orange/Pink = SVB, Rot/Grün = Dein Ziel)'
-                      : '(Blau = Ghost Ball, Rot/Grün = Dein Ziel)'}
+                      ? '(Cyan = Ghost + Contact, Orange/Pink = SVB, Red/Green = Your Aim)'
+                      : '(Cyan = Ghost Ball, Red/Green = Your Aim)'}
                 </span>
               </div>
             </div>
@@ -1982,13 +1985,13 @@ export function App() {
           <div className="flex justify-center">
             <div className="pointer-events-auto px-4 py-2 rounded-full bg-amber-500/95 text-slate-950 text-xs font-bold shadow-xl flex items-center gap-2">
               <Move className="w-4 h-4" />
-              <span>Kugeln direkt auf dem Tisch verschieben</span>
+              <span>Drag balls directly on the table</span>
               <button
                 type="button"
                 onClick={() => setEditMode(false)}
                 className="ml-1 px-2.5 py-0.5 rounded-full bg-slate-950 text-white text-[11px]"
               >
-                Fertig
+                Done
               </button>
             </div>
           </div>
@@ -2014,10 +2017,10 @@ export function App() {
                   type="button"
                   onClick={() => setCameraMode('contact')}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-950/80 hover:bg-slate-900 border border-slate-700/70 backdrop-blur-md text-[11px] font-semibold text-sky-200 shadow-lg transition"
-                  title="Direkt vor den Objektball Richtung Tasche schauen (Taste 5)"
+                  title="Look straight through the object ball contact point toward the pocket (Key 5)"
                 >
                   <Crosshair className="w-3.5 h-3.5 text-sky-400" />
-                  <span>Kontaktpunkt prüfen</span>
+                  <span>Check Contact Point</span>
                 </button>
                 <button
                   type="button"
@@ -2028,7 +2031,7 @@ export function App() {
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-950/80 hover:bg-slate-900 border border-slate-700/70 backdrop-blur-md text-[11px] font-semibold text-slate-200 shadow-lg transition"
                 >
                   <ArrowUpFromLine className="w-3.5 h-3.5 text-sky-400" />
-                  <span>Aufstehen ({profile.heightCm} cm)</span>
+                  <span>Stand Up ({profile.heightCm} cm)</span>
                 </button>
               </>
             ) : (
@@ -2038,7 +2041,7 @@ export function App() {
                 className="flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-sky-500/90 hover:bg-sky-400 text-slate-950 text-xs font-extrabold shadow-xl transition"
               >
                 <ArrowDownToLine className="w-4 h-4" />
-                <span>Runter in den Stoß</span>
+                <span>Down on Shot</span>
               </button>
             )}
           </div>
@@ -2088,7 +2091,7 @@ export function App() {
               : activeTip}{' '}
             ·{' '}
             <span className="text-slate-500">
-              {SHAFT_SPECS[profile.shaftType].shortLabel} · Tasten: 1–5 Kameras · N Zufall · ←/→ Feinzielen · Leertaste Stoß
+              {SHAFT_SPECS[profile.shaftType].shortLabel} · Keys: 1–5 Cameras · N Random · ←/→ Fine Aim · Space Shoot
             </span>
           </div>
         )}
@@ -2107,7 +2110,7 @@ export function App() {
                       : 'bg-orange-500/20 border-orange-400/60 text-orange-200'
                     : 'bg-slate-950/80 border-slate-700/70 text-slate-400'
                 }`}
-                title="Zielhilfen (SVB / Ghost Ball) ein-/ausblenden (Taste G)"
+                title="Toggle aiming guides (SVB / Ghost Ball) (Key G)"
               >
                 {showGhostBall ? (
                   <Eye className="w-4 h-4" />
@@ -2118,7 +2121,7 @@ export function App() {
                   {activeAimSys === 'svb'
                     ? 'SVB'
                     : activeAimSys === 'both'
-                      ? 'Hilfen'
+                      ? 'Guides'
                       : 'Ghost'}
                 </span>
               </button>
@@ -2136,17 +2139,17 @@ export function App() {
                   ? 'bg-amber-400 border-amber-300 text-slate-950'
                   : 'bg-slate-950/80 border-slate-700/70 text-slate-200 hover:bg-slate-900'
               }`}
-              title="Kugeln frei auf den Tisch legen"
+              title="Move balls freely on the table"
             >
               <Move className="w-4 h-4" />
-              <span className="hidden sm:inline">Legen</span>
+              <span className="hidden sm:inline">Place</span>
             </button>
 
             <button
               type="button"
               onClick={handleResetShot}
               className="p-2 sm:px-3 sm:py-2 rounded-full bg-slate-950/80 hover:bg-slate-900 border border-slate-700/70 backdrop-blur-md text-xs font-semibold text-slate-200 flex items-center gap-1.5 shadow-lg transition"
-              title="Stoß wiederholen (Taste R)"
+              title="Reset shot (Key R)"
             >
               <RotateCcw className="w-4 h-4" />
               <span className="hidden sm:inline">Reset</span>
@@ -2157,10 +2160,10 @@ export function App() {
                 type="button"
                 onClick={handleSlowMoReplay}
                 className="p-2 sm:px-3 sm:py-2 rounded-full bg-violet-500/25 hover:bg-violet-500/40 border border-violet-400/50 backdrop-blur-md text-xs font-semibold text-violet-200 flex items-center gap-1 shadow-lg transition"
-                title="Letzten Stoß in 0,25× Zeitlupe ansehen"
+                title="Watch last shot in 0.25× slow motion"
               >
                 <Rewind className="w-4 h-4" />
-                <span className="hidden sm:inline">0,25×</span>
+                <span className="hidden sm:inline">0.25×</span>
               </button>
             )}
           </div>
@@ -2175,7 +2178,7 @@ export function App() {
             }}
           />
 
-          {/* Right: Speed Slider, Cue Ball Effet Button, Reveal/Shoot Button */}
+          {/* Right: Speed Slider, Cue Ball Spin Button, Reveal/Shoot Button */}
           <div className="flex items-center gap-1.5 sm:gap-2">
             <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-950/80 border border-slate-700/70 backdrop-blur-md shadow-lg">
               <div className="flex flex-col leading-none">
@@ -2194,15 +2197,15 @@ export function App() {
                 value={shotSpeed}
                 onChange={(e) => setShotSpeed(Number(e.target.value))}
                 className="w-16 sm:w-24"
-                title="Stoßstärke in m/s (Pfeil hoch/runter)"
+                title="Shot speed in m/s (Up/Down Arrow)"
               />
             </div>
 
-            {/* Mini Cue Ball Effet Trigger */}
+            {/* Mini Cue Ball Spin Trigger */}
             <button
               type="button"
               onClick={() => setCuePadOpen((v) => !v)}
-              title="Treffpunkt / Effet an der Weißen einstellen"
+              title="Set cue ball tip position & spin"
               className={`relative w-9 h-9 rounded-full bg-gradient-to-br from-[#faf8f2] to-[#c9c0ad] border-2 shadow-lg flex items-center justify-center transition ${
                 cuePadOpen || Math.hypot(tipX, tipY) > 0.05
                   ? 'border-sky-400 scale-105'
@@ -2226,7 +2229,7 @@ export function App() {
                 className="px-3 py-2 rounded-full bg-amber-400 hover:bg-amber-300 disabled:opacity-40 text-slate-950 text-xs font-bold flex items-center gap-1 shadow-lg transition"
               >
                 <Crosshair className="w-4 h-4" />
-                <span>Prüfen</span>
+                <span>Check</span>
               </button>
             )}
 
@@ -2237,7 +2240,7 @@ export function App() {
               className="px-4 py-2 rounded-full bg-emerald-400 hover:bg-emerald-300 active:scale-95 disabled:opacity-40 text-slate-950 text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shadow-[0_0_20px_rgba(52,211,153,0.35)] transition"
             >
               <Play className="w-4 h-4 fill-current" />
-              <span>Stoß</span>
+              <span>Shoot</span>
             </button>
           </div>
         </div>
@@ -2266,7 +2269,7 @@ export function App() {
             lockedPocketId ?? 'TR'
           );
           navigator.clipboard?.writeText(url).catch(() => {});
-          showToast('Stoß-Link kopiert – einfach am Smartphone/MacBook öffnen!');
+          showToast('Shot link copied — open on your phone or MacBook!');
         }}
         tableSize={tablePrefs.tableSize}
         pocketDifficulty={tablePrefs.pocketDifficulty}
@@ -2308,7 +2311,7 @@ export function App() {
           }
           setStats(empty);
           saveStats(empty);
-          showToast('Statistik zurückgesetzt.');
+          showToast('Stats reset.');
         }}
         onBackupImported={() => {
           setProfile(loadProfile());

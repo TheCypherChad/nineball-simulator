@@ -78,7 +78,7 @@ export const PullStrokeControl: React.FC<PullStrokeControlProps> = ({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
-      title="Zug-Stoß: Nach unten ziehen & loslassen (hochziehen = abbrechen)"
+      title="Pull-back stroke: drag down & release (slide back up to cancel)"
       className={`relative w-12 h-36 sm:h-40 rounded-full bg-slate-950/82 border border-slate-700/80 backdrop-blur-md shadow-2xl flex flex-col items-center justify-between py-2 px-1.5 select-none touch-none cursor-ns-resize transition ${
         disabled ? 'opacity-35 pointer-events-none' : ''
       }`}
@@ -88,7 +88,7 @@ export const PullStrokeControl: React.FC<PullStrokeControlProps> = ({
         {pullRatio >= 0.07 ? (
           <span className="text-emerald-300">{speed.toFixed(1)}</span>
         ) : (
-          <span className="text-slate-400 uppercase">Zug</span>
+          <span className="text-slate-400 uppercase">Pull</span>
         )}
       </div>
 
@@ -109,7 +109,7 @@ export const PullStrokeControl: React.FC<PullStrokeControlProps> = ({
       </div>
 
       <div className="text-[8px] uppercase tracking-wider text-slate-500 font-semibold pointer-events-none">
-        Stoß
+        Shot
       </div>
     </div>
   );

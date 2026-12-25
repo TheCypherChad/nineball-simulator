@@ -41,10 +41,10 @@ export const SVB_STAGE_META: SvbStageMeta[] = [
   {
     stage: 1,
     targetZone: 'contact',
-    targetLabel: 'Kontaktpunkt',
+    targetLabel: 'Contact Point',
     cuePosition: 'center',
-    cuePositionLabel: 'Mitte',
-    compactLabel: 'Kontaktpunkt · Mitte',
+    cuePositionLabel: 'Center',
+    compactLabel: 'Contact Point · Center',
     angleRangeLabel: '< 4°',
     minDeg: 0.5,
     maxDeg: 3.3,
@@ -52,10 +52,10 @@ export const SVB_STAGE_META: SvbStageMeta[] = [
   {
     stage: 2,
     targetZone: 'contact',
-    targetLabel: 'Kontaktpunkt',
+    targetLabel: 'Contact Point',
     cuePosition: 'inside',
-    cuePositionLabel: 'Innen',
-    compactLabel: 'Kontaktpunkt · Innen',
+    cuePositionLabel: 'Inside',
+    compactLabel: 'Contact Point · Inside',
     angleRangeLabel: '4–15°',
     minDeg: 5.5,
     maxDeg: 13.5,
@@ -63,10 +63,10 @@ export const SVB_STAGE_META: SvbStageMeta[] = [
   {
     stage: 3,
     targetZone: 'outer-edge',
-    targetLabel: 'Außenkante',
+    targetLabel: 'Outer Edge',
     cuePosition: 'outside',
-    cuePositionLabel: 'Außen',
-    compactLabel: 'Außenkante · Außen',
+    cuePositionLabel: 'Outside',
+    compactLabel: 'Outer Edge · Outside',
     angleRangeLabel: '15–23°',
     minDeg: 16.5,
     maxDeg: 21.8,
@@ -74,10 +74,10 @@ export const SVB_STAGE_META: SvbStageMeta[] = [
   {
     stage: 4,
     targetZone: 'outer-edge',
-    targetLabel: 'Außenkante',
+    targetLabel: 'Outer Edge',
     cuePosition: 'center',
-    cuePositionLabel: 'Mitte',
-    compactLabel: 'Außenkante · Mitte',
+    cuePositionLabel: 'Center',
+    compactLabel: 'Outer Edge · Center',
     angleRangeLabel: '23–31°',
     minDeg: 24.2,
     maxDeg: 29.8,
@@ -85,10 +85,10 @@ export const SVB_STAGE_META: SvbStageMeta[] = [
   {
     stage: 5,
     targetZone: 'outer-edge',
-    targetLabel: 'Außenkante',
+    targetLabel: 'Outer Edge',
     cuePosition: 'inside',
-    cuePositionLabel: 'Innen',
-    compactLabel: 'Außenkante · Innen',
+    cuePositionLabel: 'Inside',
+    compactLabel: 'Outer Edge · Inside',
     angleRangeLabel: '31–39°',
     minDeg: 32.2,
     maxDeg: 37.8,
@@ -96,10 +96,10 @@ export const SVB_STAGE_META: SvbStageMeta[] = [
   {
     stage: 6,
     targetZone: 'cueball',
-    targetLabel: 'Weißen-Kante',
+    targetLabel: 'Cue Ball Edge',
     cuePosition: 'cueball',
-    cuePositionLabel: 'Dünn',
-    compactLabel: 'Weißen-Kante',
+    cuePositionLabel: 'Thin',
+    compactLabel: 'Cue Ball Edge',
     angleRangeLabel: '> 39°',
     minDeg: 41.5,
     maxDeg: 56.0,
@@ -107,7 +107,7 @@ export const SVB_STAGE_META: SvbStageMeta[] = [
 ];
 
 /**
- * Returns intuitive player-perspective labels ("Links | Mitte | Rechts" + "Rechte/Linke Kante")
+ * Returns intuitive player-perspective labels ("Left | Center | Right" + "Right/Left Edge")
  * for a given SVB stage and cut direction.
  */
 export function getStageLabelsForDirection(
@@ -120,22 +120,22 @@ export function getStageLabelsForDirection(
 } {
   // For straight shots, default side-cut options to left-cut perspective so all 6 quiz buttons stay concrete
   const isRightCut = cutDirection === 'right';
-  const insideSide = isRightCut ? 'Rechts' : 'Links';
-  const outsideSide = isRightCut ? 'Links' : 'Rechts';
-  const edgeLabel = isRightCut ? 'Linke Kante' : 'Rechte Kante';
+  const insideSide = isRightCut ? 'Right' : 'Left';
+  const outsideSide = isRightCut ? 'Left' : 'Right';
+  const edgeLabel = isRightCut ? 'Left Edge' : 'Right Edge';
 
   switch (stage) {
     case 1:
       return {
-        targetLabel: 'Kontaktpunkt',
-        ferruleLabel: 'Mitte',
-        compactLabel: 'Kontaktpunkt · Mitte',
+        targetLabel: 'Contact Point',
+        ferruleLabel: 'Center',
+        compactLabel: 'Contact Point · Center',
       };
     case 2:
       return {
-        targetLabel: 'Kontaktpunkt',
+        targetLabel: 'Contact Point',
         ferruleLabel: insideSide,
-        compactLabel: `Kontaktpunkt · ${insideSide}`,
+        compactLabel: `Contact Point · ${insideSide}`,
       };
     case 3:
       return {
@@ -146,8 +146,8 @@ export function getStageLabelsForDirection(
     case 4:
       return {
         targetLabel: edgeLabel,
-        ferruleLabel: 'Mitte',
-        compactLabel: `${edgeLabel} · Mitte`,
+        ferruleLabel: 'Center',
+        compactLabel: `${edgeLabel} · Center`,
       };
     case 5:
       return {
@@ -157,9 +157,9 @@ export function getStageLabelsForDirection(
       };
     case 6:
       return {
-        targetLabel: `Weiße ${insideSide}`,
-        ferruleLabel: 'Dünn',
-        compactLabel: `Weiße ${insideSide}`,
+        targetLabel: `Cue Ball ${insideSide}`,
+        ferruleLabel: 'Thin',
+        compactLabel: `Cue Ball ${insideSide}`,
       };
   }
 }
@@ -244,7 +244,7 @@ export function computeFractionInfo(
   const overlapPercent = Math.round(overlap * 100);
 
   let label: string;
-  if (absDeg < 4.5) label = 'Voll (Gerade)';
+  if (absDeg < 4.5) label = 'Full (Straight)';
   else if (overlap >= 0.82) label = '7/8 Ball';
   else if (overlap >= 0.68) label = '3/4 Ball';
   else if (overlap >= 0.56) label = '5/8 Ball';
@@ -252,7 +252,7 @@ export function computeFractionInfo(
   else if (overlap >= 0.31) label = '3/8 Ball';
   else if (overlap >= 0.19) label = '1/4 Ball';
   else if (overlap >= 0.09) label = '1/8 Ball';
-  else label = 'Sehr dünn';
+  else label = 'Very Thin';
 
   const cutDirection: 'straight' | 'left' | 'right' =
     absDeg < 1.5 ? 'straight' : cutCrossSign > 0 ? 'right' : 'left';
@@ -270,12 +270,12 @@ export function computeFractionInfo(
  * calibrated to the player's actual shaft tip diameter (13.0 mm for McDermott Lucky L10).
  *
  * Uses ONLY 2 landmarks on the object ball (Contact Point or Outer Edge) and 3 cue lines:
- *   Stufe 1 ( 0°– 4°): Center         → Contact Point
- *   Stufe 2 ( 4°–15°): Inside Edge    → Contact Point
- *   Stufe 3 (15°–23°): Outside Edge   → Outer Edge
- *   Stufe 4 (23°–31°): Center         → Outer Edge
- *   Stufe 5 (31°–39°): Inside Edge    → Outer Edge
- *   Stufe 6 ( > 39°):  Cue-Ball Edge  → Overlap % (pink, Video 2)
+ *   Stage 1 ( 0°– 4°): Center         → Contact Point
+ *   Stage 2 ( 4°–15°): Inside Edge    → Contact Point
+ *   Stage 3 (15°–23°): Outside Edge   → Outer Edge
+ *   Stage 4 (23°–31°): Center         → Outer Edge
+ *   Stage 5 (31°–39°): Inside Edge    → Outer Edge
+ *   Stage 6 ( > 39°):  Cue-Ball Edge  → Overlap % (pink, Video 2)
  */
 export function computeSvbShaftAim(
   objBall: BallState,
@@ -294,21 +294,21 @@ export function computeSvbShaftAim(
   const backX = -Math.cos(idealAimAngle);
   const backZ = -Math.sin(idealAimAngle);
 
-  // Stufe 1: Straight / nearly straight (0° .. 4°) -> Center to Contact Point
+  // Stage 1: Straight / nearly straight (0° .. 4°) -> Center to Contact Point
   if (cutDirection === 'straight' || cutAngleDeg < 4.0) {
     return {
       stage: 1,
       targetZone: 'contact',
-      targetLabel: 'Kontaktpunkt',
+      targetLabel: 'Contact Point',
       cuePosition: 'center',
       ferruleSide: 'center',
-      cuePositionLabel: 'Mitte',
-      compactCue: 'Kontaktpunkt · Mitte',
+      cuePositionLabel: 'Center',
+      compactCue: 'Contact Point · Center',
       referenceEdge: 'center',
       referenceOffsetM: 0,
       usesCueBallEdge: false,
-      shortCue: 'Stufe 1: Center → Contact Point',
-      detail: 'Stufe 1 (0–4°): Queue-Mitte exakt auf den blauen Kontaktpunkt.',
+      shortCue: 'Stage 1: Center → Contact Point',
+      detail: 'Stage 1 (0–4°): Aim center of shaft directly at the cyan contact point.',
       anchorX: objBall.x + backX * R,
       anchorZ: objBall.z + backZ * R,
     };
@@ -318,12 +318,12 @@ export function computeSvbShaftAim(
   // Cut RIGHT => cue aims LEFT (-1) => inside edge is RIGHT (+1), outside edge is LEFT (-1), OB edge is left outer edge
   const cueSideSign = cutDirection === 'right' ? -1 : 1;
   const insideSign = -cueSideSign;
-  const insideWord = insideSign > 0 ? 'Rechte' : 'Linke';
-  const outsideWord = insideSign > 0 ? 'Linke' : 'Rechte';
-  const insideSideLabel = insideSign > 0 ? 'Rechts' : 'Links';
-  const outsideSideLabel = insideSign > 0 ? 'Links' : 'Rechts';
-  const obEdgeShort = cueSideSign < 0 ? 'Linke Kante' : 'Rechte Kante';
-  const obEdgeWord = cueSideSign < 0 ? 'linke Außenkante' : 'rechte Außenkante';
+  const insideWord = insideSign > 0 ? 'Right' : 'Left';
+  const outsideWord = insideSign > 0 ? 'Left' : 'Right';
+  const insideSideLabel = insideSign > 0 ? 'Right' : 'Left';
+  const outsideSideLabel = insideSign > 0 ? 'Left' : 'Right';
+  const obEdgeShort = cueSideSign < 0 ? 'Left Edge' : 'Right Edge';
+  const obEdgeWord = cueSideSign < 0 ? 'left outer edge' : 'right outer edge';
 
   let stage: SvbStageNumber;
   let targetZone: SvbTargetZone;
@@ -339,20 +339,20 @@ export function computeSvbShaftAim(
   let detail: string;
 
   if (cutAngleDeg < 15.0) {
-    // Stufe 2 (4°–15°): Inside Edge -> Contact Point
+    // Stage 2 (4°–15°): Inside Edge -> Contact Point
     stage = 2;
     targetZone = 'contact';
-    targetLabel = 'Kontaktpunkt';
+    targetLabel = 'Contact Point';
     cuePosition = 'inside';
     ferruleSide = insideSign > 0 ? 'right' : 'left';
     cuePositionLabel = insideSideLabel;
-    compactCue = `Kontaktpunkt · ${insideSideLabel}`;
+    compactCue = `Contact Point · ${insideSideLabel}`;
     referenceEdge = insideSign > 0 ? 'shaft-right' : 'shaft-left';
     referenceOffsetM = insideSign * halfTip;
-    shortCue = `Stufe 2: ${insideWord} Kante → Contact Point`;
-    detail = `Stufe 2 (4–15°): ${insideWord} Kante deiner Ferrule direkt auf den blauen Kontaktpunkt.`;
+    shortCue = `Stage 2: ${insideWord} Edge → Contact Point`;
+    detail = `Stage 2 (4–15°): Align the ${insideWord.toLowerCase()} edge of your ferrule directly onto the cyan contact point.`;
   } else if (cutAngleDeg < 23.0) {
-    // Stufe 3 (15°–23°): Outside Edge -> Outer Edge (flush!)
+    // Stage 3 (15°–23°): Outside Edge -> Outer Edge (flush!)
     stage = 3;
     targetZone = 'outer-edge';
     targetLabel = obEdgeShort;
@@ -362,23 +362,23 @@ export function computeSvbShaftAim(
     compactCue = `${obEdgeShort} · ${outsideSideLabel}`;
     referenceEdge = cueSideSign < 0 ? 'shaft-left' : 'shaft-right';
     referenceOffsetM = cueSideSign * halfTip;
-    shortCue = `Stufe 3: ${outsideWord} Kante → ${obEdgeWord}`;
-    detail = `Stufe 3 (15–23°): ${outsideWord} Kante deiner Ferrule bündig an die ${obEdgeWord}.`;
+    shortCue = `Stage 3: ${outsideWord} Edge → ${obEdgeShort}`;
+    detail = `Stage 3 (15–23°): Align the ${outsideWord.toLowerCase()} edge of your ferrule flush with the ${obEdgeWord}.`;
   } else if (cutAngleDeg < 31.0) {
-    // Stufe 4 (23°–31°): Center -> Outer Edge (Half Ball)
+    // Stage 4 (23°–31°): Center -> Outer Edge (Half Ball)
     stage = 4;
     targetZone = 'outer-edge';
     targetLabel = obEdgeShort;
     cuePosition = 'center';
     ferruleSide = 'center';
-    cuePositionLabel = 'Mitte';
-    compactCue = `${obEdgeShort} · Mitte`;
+    cuePositionLabel = 'Center';
+    compactCue = `${obEdgeShort} · Center`;
     referenceEdge = 'center';
     referenceOffsetM = 0;
-    shortCue = `Stufe 4: Center → ${obEdgeWord}`;
-    detail = `Stufe 4 (23–31°): Queue-Mitte direkt auf die ${obEdgeWord} der Kugel.`;
+    shortCue = `Stage 4: Center → ${obEdgeShort}`;
+    detail = `Stage 4 (23–31°): Aim center of shaft directly at the ${obEdgeWord} of the object ball.`;
   } else if (cutAngleDeg <= 39.0) {
-    // Stufe 5 (31°–39°): Inside Edge -> Outer Edge (classic SVB steep cut)
+    // Stage 5 (31°–39°): Inside Edge -> Outer Edge (classic SVB steep cut)
     stage = 5;
     targetZone = 'outer-edge';
     targetLabel = obEdgeShort;
@@ -388,13 +388,13 @@ export function computeSvbShaftAim(
     compactCue = `${obEdgeShort} · ${insideSideLabel}`;
     referenceEdge = insideSign > 0 ? 'shaft-right' : 'shaft-left';
     referenceOffsetM = insideSign * halfTip;
-    shortCue = `Stufe 5: ${insideWord} Kante → ${obEdgeWord}`;
-    detail = `Stufe 5 (31–39°): ${insideWord} Kante deiner Ferrule bündig an die ${obEdgeWord} (Queue bleibt mittig auf der Weißen!).`;
+    shortCue = `Stage 5: ${insideWord} Edge → ${obEdgeShort}`;
+    detail = `Stage 5 (31–39°): Align the ${insideWord.toLowerCase()} edge of your ferrule flush with the ${obEdgeWord} (cue stays center cue ball!).`;
   } else {
-    // Stufe 6 (>39°): Inside Edge of Cue Ball (pink, Video 2)
+    // Stage 6 (>39°): Inside Edge of Cue Ball (pink, Video 2)
     stage = 6;
     targetZone = 'cueball';
-    targetLabel = `Weiße ${insideSideLabel}`;
+    targetLabel = `Cue Ball ${insideSideLabel}`;
     cuePosition = 'cueball';
     ferruleSide = 'cueball';
     usesCueBallEdge = true;
@@ -403,9 +403,9 @@ export function computeSvbShaftAim(
     const overlapMm = Math.max(0.5, (2 * R - d) * 1000);
     const overlapPct = Math.max(2, Math.round((overlapMm / (2 * R * 1000)) * 100));
     cuePositionLabel = `${overlapPct}%`;
-    compactCue = `Weiße ${insideSideLabel} · ${overlapPct}%`;
-    shortCue = `Stufe 6: ${insideWord} Weiße-Kante (${overlapPct}%)`;
-    detail = `Stufe 6 (>39°): ${insideWord} Kante der Weißen überlappt die ${obEdgeWord} um ${overlapMm.toFixed(1)} mm (${overlapPct}%).`;
+    compactCue = `Cue Ball ${insideSideLabel} · ${overlapPct}%`;
+    shortCue = `Stage 6: ${insideWord} Cue Ball Edge (${overlapPct}%)`;
+    detail = `Stage 6 (>39°): ${insideWord} edge of the cue ball overlaps the ${obEdgeWord} by ${overlapMm.toFixed(1)} mm (${overlapPct}%).`;
   }
 
   // Exact 3D anchor dot on the visible front surface of the object ball where that reference line lands
@@ -639,7 +639,7 @@ export function evaluateBlindAim(
   // If object ball cuts RIGHT (cross > 0), ghost ball is to the LEFT of object ball center.
   // Aiming further LEFT (rawDiffDeg < 0) hits THINNER; aiming further RIGHT (rawDiffDeg > 0) hits THICKER!
   let thinSignDeg = rawDiffDeg;
-  let diagnosis = 'Perfekt getroffen!';
+  let diagnosis = 'Dead center!';
 
   const absDeg = Math.abs(rawDiffDeg);
   const lateralOffsetMm =
@@ -647,9 +647,9 @@ export function evaluateBlindAim(
 
   if (analysis.fraction.cutDirection === 'straight') {
     if (absDeg < 0.25) {
-      diagnosis = 'Perfekt gerade!';
+      diagnosis = 'Dead straight!';
     } else {
-      diagnosis = `${absDeg.toFixed(1)}° zu weit ${rawDiffDeg > 0 ? 'rechts' : 'links'}`;
+      diagnosis = `${absDeg.toFixed(1)}° too far ${rawDiffDeg > 0 ? 'right' : 'left'}`;
     }
   } else {
     // Object cuts right => negative rawDiff is thinner; Object cuts left => positive rawDiff is thinner
@@ -658,9 +658,9 @@ export function evaluateBlindAim(
     thinSignDeg = isTooThin ? absDeg : -absDeg;
 
     if (absDeg < 0.25) {
-      diagnosis = 'Punktlandung auf dem Ghost Ball!';
+      diagnosis = 'Dead-on Ghost Ball!';
     } else {
-      diagnosis = `${absDeg.toFixed(1)}° zu ${isTooThin ? 'dünn' : 'dick'} (${lateralOffsetMm.toFixed(1)} mm)`;
+      diagnosis = `${absDeg.toFixed(1)}° too ${isTooThin ? 'thin' : 'thick'} (${lateralOffsetMm.toFixed(1)} mm)`;
     }
   }
 

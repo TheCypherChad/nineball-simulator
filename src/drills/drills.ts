@@ -38,8 +38,8 @@ export interface DrillSequenceStep {
 export interface DrillDefinition {
   id: string;
   name: string;
-  category: 'Basis' | 'Schnitt' | 'Bande' | '9-Ball';
-  difficulty: 'Leicht' | 'Mittel' | 'Schwer';
+  category: 'Basics' | 'Cut' | 'Rail' | '9-Ball';
+  difficulty: 'Easy' | 'Medium' | 'Hard';
   description: string;
   tip: string;
   targetPocketId: PocketId;
@@ -54,22 +54,22 @@ export interface DrillDefinition {
 export type RandomShotFilter = 'all' | 'medium' | 'thin' | 'long' | 'rail';
 
 export const RANDOM_FILTER_LABELS: Record<RandomShotFilter, string> = {
-  all: 'Alle Winkel',
-  medium: 'Mittel (15–35°)',
-  thin: 'Dünn (40–65°)',
-  long: 'Lange Bälle',
-  rail: 'Nah an Bande',
+  all: 'All Angles',
+  medium: 'Medium (15–35°)',
+  thin: 'Thin (40–65°)',
+  long: 'Long Shots',
+  rail: 'Near Rail',
 };
 
 export const BUILTIN_DRILLS: DrillDefinition[] = [
   {
     id: 'half-ball-classic',
-    name: '30° Halber Ball (Klassiker)',
-    category: 'Schnitt',
-    difficulty: 'Leicht',
+    name: '30° Half-Ball Cut (Classic)',
+    category: 'Cut',
+    difficulty: 'Easy',
     description:
-      'Der wichtigste Referenzwinkel im Pool: Halber-Ball-Treffer ins rechte obere Eckloch mit Ablage-Zone in der Tischmitte.',
-    tip: 'Tipp: Schau erst mit Kamera „Kontakt“ (Taste 5) direkt vor die 1 Richtung Tasche, dann „Runter in den Stoß“!',
+      'The most important reference angle in pool: half-ball cut into the top-right corner with a center-table leave zone.',
+    tip: 'Tip: Check the contact point first with Contact View (Key 5), then drop down into the shot!',
     targetPocketId: 'TR',
     targetBallId: 1,
     recommendedSpeed: 2.0,
@@ -77,16 +77,16 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
       { id: 0, nx: -0.35, nz: 0.12 },
       { id: 1, nx: 0.36, nz: -0.18 },
     ],
-    positionZone: { nx: 0.18, nz: 0.35, radiusM: 0.14, label: 'Ablage Mitte' },
+    positionZone: { nx: 0.18, nz: 0.35, radiusM: 0.14, label: 'Center Leave' },
   },
   {
     id: 'svb-video-arc',
-    name: 'SVB 6-Stufen-Parcours: Kugel 1→6 nacheinander (0°–52°)',
-    category: 'Schnitt',
-    difficulty: 'Mittel',
+    name: 'SVB 6-Stage Course: Balls 1→6 in Order (0°–52°)',
+    category: 'Cut',
+    difficulty: 'Medium',
     description:
-      'Deine 6 lückenlosen Stufen nacheinander (1→6): Immer nur 1 Kugel sichtbar, Weiße legt sich nach jedem Stoß automatisch wieder an den Start!',
-    tip: 'Stufe 1 (1°): Center → Contact Point.',
+      'Your 6 gapless stages in order (1→6): only 1 ball visible at a time, and the cue ball automatically resets to the start after every shot!',
+    tip: 'Stage 1 (1°): Center → Contact Point.',
     targetPocketId: 'TR',
     targetBallId: 1,
     recommendedSpeed: 2.0,
@@ -96,8 +96,8 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
     ],
     sequenceSteps: [
       {
-        label: 'Stufe 1 · Center → Contact Point',
-        tip: 'Kugel 1/6 (~1°): Stufe 1 – Center → blauer Contact Point.',
+        label: 'Stage 1 · Contact Point · Center',
+        tip: 'Ball 1/6 (~1°): Stage 1 – Center → cyan Contact Point.',
         targetBallId: 1,
         targetPocketId: 'TR',
         balls: [
@@ -106,8 +106,8 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
         ],
       },
       {
-        label: 'Stufe 2 · Linke Kante → Contact Point',
-        tip: 'Kugel 2/6 (~10°): Stufe 2 – Linke Ferrule-Kante → blauer Contact Point.',
+        label: 'Stage 2 · Contact Point · Left',
+        tip: 'Ball 2/6 (~10°): Stage 2 – Left ferrule edge → cyan Contact Point.',
         targetBallId: 2,
         targetPocketId: 'TR',
         balls: [
@@ -116,8 +116,8 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
         ],
       },
       {
-        label: 'Stufe 3 · Rechte Kante → Außenkante',
-        tip: 'Kugel 3/6 (~21°): Stufe 3 – Rechte Ferrule-Kante bündig an die rechte Außenkante.',
+        label: 'Stage 3 · Right Edge · Right',
+        tip: 'Ball 3/6 (~21°): Stage 3 – Right ferrule edge flush with right outer edge.',
         targetBallId: 3,
         targetPocketId: 'TR',
         balls: [
@@ -126,8 +126,8 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
         ],
       },
       {
-        label: 'Stufe 4 · Center → Außenkante',
-        tip: 'Kugel 4/6 (~28°): Stufe 4 – Center (Queue-Mitte) direkt auf die rechte Außenkante.',
+        label: 'Stage 4 · Right Edge · Center',
+        tip: 'Ball 4/6 (~28°): Stage 4 – Center of shaft directly on right outer edge.',
         targetBallId: 4,
         targetPocketId: 'TR',
         balls: [
@@ -136,8 +136,8 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
         ],
       },
       {
-        label: 'Stufe 5 · Linke Kante → Außenkante',
-        tip: 'Kugel 5/6 (~37°): Stufe 5 – Linke Ferrule-Kante bündig an die rechte Außenkante.',
+        label: 'Stage 5 · Right Edge · Left',
+        tip: 'Ball 5/6 (~37°): Stage 5 – Left ferrule edge flush with right outer edge.',
         targetBallId: 5,
         targetPocketId: 'TR',
         balls: [
@@ -146,8 +146,8 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
         ],
       },
       {
-        label: 'Stufe 6 · Weißen-Kante (>38°)',
-        tip: 'Kugel 6/6 (~52°): Stufe 6 – Pinke Innenkante der Weißen (Überlappung).',
+        label: 'Stage 6 · Cue Ball Left (>39°)',
+        tip: 'Ball 6/6 (~52°): Stage 6 – Pink left edge of the cue ball (overlap).',
         targetBallId: 6,
         targetPocketId: 'TR',
         balls: [
@@ -159,12 +159,12 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
   },
   {
     id: 'svb-stage-1-low',
-    name: 'SVB Stufe 1/3: Klein (< 10°) – Mitte → Kontaktpunkt',
-    category: 'Basis',
-    difficulty: 'Leicht',
+    name: 'SVB Low Angle (< 10°) – Contact Point',
+    category: 'Basics',
+    difficulty: 'Easy',
     description:
-      'Video-Kapitel „Low angle“ (~7°): Kontaktpunkt holen (Taste 5), hinter den Ball stehen, Queue-Mitte auf Kontaktpunkt ausrichten, kurz stoppen, dann schwingen.',
-    tip: 'SVB Stufe 1 (<10°): Im Video „Queue-Mitte → blauer Kontaktpunkt“ (exakt bei 7°: linke Ferrule-Kante auf Kugel-Mitte).',
+      'Low-angle cut (~7°): spot the contact point (Key 5), stand behind the line, align cleanly, pause, then stroke.',
+    tip: 'Low cut (~7°): align left ferrule edge onto the cyan contact point.',
     targetPocketId: 'TR',
     targetBallId: 1,
     recommendedSpeed: 1.9,
@@ -172,16 +172,16 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
       { id: 0, nx: -0.28, nz: 0.28 },
       { id: 1, nx: 0.34, nz: -0.26 },
     ],
-    positionZone: { nx: 0.22, nz: -0.18, radiusM: 0.14, label: 'Stun-Ablage' },
+    positionZone: { nx: 0.22, nz: -0.18, radiusM: 0.14, label: 'Stun Leave' },
   },
   {
     id: 'svb-stage-2-medium',
-    name: 'SVB Stufe 2/3: Mittel (~29°) – Mitte → Außenkante',
-    category: 'Schnitt',
-    difficulty: 'Leicht',
+    name: 'SVB Medium Angle (~29°) – Center → Outer Edge',
+    category: 'Cut',
+    difficulty: 'Easy',
     description:
-      'Video-Kapitel „Medium angle“: Der wichtigste SVB-Anker – Queue-Mitte direkt durch die Weiße auf die rechte Außenkante der 1.',
-    tip: 'SVB Stufe 2 (~15–32°): Queue-Mitte direkt auf die rechte Außenkante! Erst nach dem Ausrichten Probeschwünge machen.',
+      'The core SVB anchor: center of shaft aimed straight through the cue ball onto the right outer edge of the 1-ball.',
+    tip: 'Medium cut (~29°): Center of shaft straight at the right outer edge!',
     targetPocketId: 'TR',
     targetBallId: 1,
     recommendedSpeed: 1.9,
@@ -189,16 +189,16 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
       { id: 0, nx: -0.32, nz: -0.2 },
       { id: 1, nx: 0.34, nz: -0.26 },
     ],
-    positionZone: { nx: 0.18, nz: 0.32, radiusM: 0.15, label: 'Ablage Mitte' },
+    positionZone: { nx: 0.18, nz: 0.32, radiusM: 0.15, label: 'Center Leave' },
   },
   {
     id: 'svb-stage-3-steep',
-    name: 'SVB Stufe 3/3: Steil (~38°) – Innenkante → Außenkante',
-    category: 'Schnitt',
-    difficulty: 'Mittel',
+    name: 'SVB Steep Angle (~37°) – Left Edge → Right Edge',
+    category: 'Cut',
+    difficulty: 'Medium',
     description:
-      'Video-Kapitel „Steep angle“: Perfekt kalibriert auf dein 13-mm-McDermott-L10 – Queue bleibt mittig auf der Weißen, linke Ferrule-Kante liegt bündig an der rechten Außenkante!',
-    tip: 'SVB Stufe 3 (~38°): Linke Kante deiner 13-mm-Ferrule bündig an die rechte Außenkante (NICHT auf den blauen Kontaktpunkt!).',
+      'Calibrated to your 13 mm McDermott L10: cue stays center cue ball while the left ferrule edge aligns flush with the right outer edge!',
+    tip: 'Steep cut (~37°): Left edge of your 13 mm ferrule flush with the right outer edge.',
     targetPocketId: 'TR',
     targetBallId: 1,
     recommendedSpeed: 1.9,
@@ -206,16 +206,16 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
       { id: 0, nx: -0.44, nz: 0.24 },
       { id: 1, nx: 0.46, nz: 0.01 },
     ],
-    positionZone: { nx: 0.42, nz: 0.22, radiusM: 0.16, label: 'Ablage Fußbande' },
+    positionZone: { nx: 0.42, nz: 0.22, radiusM: 0.16, label: 'Foot Rail Leave' },
   },
   {
     id: 'long-straight',
-    name: 'Langer gerader Ball',
-    category: 'Basis',
-    difficulty: 'Mittel',
+    name: 'Long Straight-In Shot',
+    category: 'Basics',
+    difficulty: 'Medium',
     description:
-      'Über fast die gesamte Tischlänge ins Eckloch. Entlarvt sofort jeden minimalen Zielfehler.',
-    tip: 'Nutze leichten Tiefstoß (Stun), damit die Weiße sauber stehen bleibt und nicht mit in die Tasche läuft.',
+      'Across nearly the full table length into the corner pocket. Instantly exposes any slight alignment error.',
+    tip: 'Use slight low tip (stun) so the cue ball stops cleanly without following into the pocket.',
     targetPocketId: 'TR',
     targetBallId: 9,
     recommendedSpeed: 2.2,
@@ -223,16 +223,16 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
       { id: 0, nx: -0.72, nz: 0.35 },
       { id: 9, nx: 0.32, nz: -0.35 },
     ],
-    positionZone: { nx: 0.15, nz: -0.22, radiusM: 0.15, label: 'Stun-Stop' },
+    positionZone: { nx: 0.15, nz: -0.22, radiusM: 0.15, label: 'Stun Stop' },
   },
   {
     id: 'thin-corner-cut',
-    name: 'Dünner Schnitt ins Eckloch (~55°)',
-    category: 'Schnitt',
-    difficulty: 'Schwer',
+    name: 'Thin Corner Cut (~55°)',
+    category: 'Cut',
+    difficulty: 'Hard',
     description:
-      'Klassischer Fehlschuss im 9-Ball: dünner 1/4- bis 1/8-Ball-Treffer. Hier zeigt sich auch der Throw-Effekt deutlich.',
-    tip: 'Vergleiche den geometrischen Ghost Ball mit der gelben Throw-Linie – und teste den 13 mm Shaft-Vergleich!',
+      'Classic 9-ball miss: thin 1/4- to 1/8-ball cut. Clearly shows Collision-Induced Throw and the Cue-Ball Edge reference.',
+    tip: 'Watch the pink Cue-Ball Edge overlay and compare geometric vs. throw-compensated line.',
     targetPocketId: 'TR',
     targetBallId: 2,
     recommendedSpeed: 1.8,
@@ -240,16 +240,16 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
       { id: 0, nx: -0.25, nz: -0.58 },
       { id: 2, nx: 0.56, nz: -0.36 },
     ],
-    positionZone: { nx: 0.62, nz: 0.12, radiusM: 0.16, label: 'Ablage Fußbande' },
+    positionZone: { nx: 0.62, nz: 0.12, radiusM: 0.16, label: 'Foot Rail Leave' },
   },
   {
     id: 'side-pocket-cut',
-    name: 'Winkel ins Mittelloch',
-    category: 'Schnitt',
-    difficulty: 'Mittel',
+    name: 'Side Pocket Cut',
+    category: 'Cut',
+    difficulty: 'Medium',
     description:
-      'Mittellöcher haben einen engen Einlaufwinkel – schon kleine Ungenauigkeiten lassen den Ball an der Ecke klappern.',
-    tip: 'Prüfe erst in der Kontakt-View (Taste 5) den exakten Treffpunkt Richtung Mittelloch.',
+      'Side pockets have a narrow entry window — even small alignment errors rattle the jaws.',
+    tip: 'Check Contact View (Key 5) first to lock in the exact contact point toward the side pocket.',
     targetPocketId: 'TM',
     targetBallId: 3,
     recommendedSpeed: 1.7,
@@ -257,16 +257,16 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
       { id: 0, nx: -0.58, nz: 0.25 },
       { id: 3, nx: -0.14, nz: -0.38 },
     ],
-    positionZone: { nx: 0.22, nz: -0.12, radiusM: 0.15, label: 'Ablage Mitte' },
+    positionZone: { nx: 0.22, nz: -0.12, radiusM: 0.15, label: 'Center Leave' },
   },
   {
     id: 'rail-cut-shot',
-    name: 'Objektball nah an der Bande',
-    category: 'Bande',
-    difficulty: 'Schwer',
+    name: 'Object Ball Frozen Near Rail',
+    category: 'Rail',
+    difficulty: 'Hard',
     description:
-      'Die 4 liegt nur wenige Zentimeter vor der langen Bande – zu dick trifft die Bande, zu dünn verfehlt das Eckloch.',
-    tip: 'Nutze die Kontakt-View (Taste 5) um zu sehen, wie knapp die Bande wirklich am Ghost Ball liegt.',
+      'The 4-ball sits just centimeters off the long rail — too thick hits the cushion, too thin misses the corner.',
+    tip: 'Use Contact View (Key 5) to see how tight the cushion sits next to the contact point.',
     targetPocketId: 'TR',
     targetBallId: 4,
     recommendedSpeed: 1.9,
@@ -274,16 +274,16 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
       { id: 0, nx: -0.45, nz: 0.08 },
       { id: 4, nx: 0.28, nz: -0.86 },
     ],
-    positionZone: { nx: 0.35, nz: 0.05, radiusM: 0.16, label: 'Ablage Mitte' },
+    positionZone: { nx: 0.35, nz: 0.05, radiusM: 0.16, label: 'Center Leave' },
   },
   {
     id: 'back-angle-stretch',
-    name: 'Diagonaler Schnitt über den Tisch',
-    category: 'Schnitt',
-    difficulty: 'Schwer',
+    name: 'Long Cross-Table Cut',
+    category: 'Cut',
+    difficulty: 'Hard',
     description:
-      'Langer Weg vom Objektball zur Tasche – ideal um den Unterschied zwischen 7-ft und 9-ft zu spüren.',
-    tip: 'Wechsle oben zwischen 7-ft und 9-ft und vergleiche, wie stark sich das Sichtbild verändert.',
+      'Long object-ball-to-pocket distance — ideal for feeling the visual difference between 7-ft and 9-ft tables.',
+    tip: 'Toggle 7-ft vs. 9-ft in the top bar to compare how the sight picture changes.',
     targetPocketId: 'BR',
     targetBallId: 5,
     recommendedSpeed: 2.3,
@@ -291,16 +291,16 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
       { id: 0, nx: -0.52, nz: -0.42 },
       { id: 5, nx: 0.08, nz: -0.05 },
     ],
-    positionZone: { nx: 0.25, nz: -0.45, radiusM: 0.16, label: 'Ablage Oben' },
+    positionZone: { nx: 0.25, nz: -0.45, radiusM: 0.16, label: 'Top Leave' },
   },
   {
     id: 'nineball-out-789',
-    name: '9-Ball Endspiel (7 → 8 → 9)',
+    name: '9-Ball Runout (7 → 8 → 9)',
     category: '9-Ball',
-    difficulty: 'Mittel',
+    difficulty: 'Medium',
     description:
-      'Drei Bälle noch auf dem Tisch: 7 ins obere Eck, Ablage auf die 8, dann Matchball 9.',
-    tip: 'Schalte die Laufweg-Vorschau ein und nutze Nachlauf/Rücklauf am Effet-Ball für die perfekte Ablage auf die 8!',
+      'Three balls left on the table: pocket the 7 in the top-right corner, get shape on the 8, then finish the 9.',
+    tip: 'Use the Cue Path preview and Follow/Draw on the Spin Pad for perfect shape on the 8!',
     targetPocketId: 'TR',
     targetBallId: 7,
     recommendedSpeed: 2.1,
@@ -310,16 +310,16 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
       { id: 8, nx: 0.45, nz: 0.42 },
       { id: 9, nx: -0.48, nz: -0.46 },
     ],
-    positionZone: { nx: 0.12, nz: 0.22, radiusM: 0.15, label: 'Position auf 8' },
+    positionZone: { nx: 0.12, nz: 0.22, radiusM: 0.15, label: 'Shape on 8' },
   },
   {
     id: 'stun-draw-lab',
-    name: 'Stun, Nachlauf & Rücklauf Labor',
-    category: 'Basis',
-    difficulty: 'Leicht',
+    name: 'Stun, Follow & Draw Lab',
+    category: 'Basics',
+    difficulty: 'Easy',
     description:
-      'Leichter Schnitt zum direkten Testen von Stun (90°-Linie), Nachlauf (Topspin) und Rücklauf (Draw) in die Zielzone.',
-    tip: 'Verstelle den Treffpunkt an der Weißen und beobachte live die gekrümmte Laufweg-Vorschau!',
+      'Slight cut angle for testing Stun (90° tangent line), Follow (topspin), and Draw (backspin) into the leave zone.',
+    tip: 'Move the tip contact point on the Spin Pad and watch the curved cue-ball path update live!',
     targetPocketId: 'TR',
     targetBallId: 6,
     recommendedSpeed: 2.4,
@@ -327,7 +327,7 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
       { id: 0, nx: -0.22, nz: 0.02 },
       { id: 6, nx: 0.42, nz: -0.22 },
     ],
-    positionZone: { nx: -0.05, nz: 0.28, radiusM: 0.15, label: 'Draw-Zielzone' },
+    positionZone: { nx: -0.05, nz: 0.28, radiusM: 0.15, label: 'Draw Zone' },
   },
 ];
 
@@ -483,9 +483,9 @@ export function generateRandomShot(
         x: zx,
         z: zz,
         radius: 0.15,
-        label: 'Ablage-Zone',
+        label: 'Leave Zone',
       },
-      tip: `Zufallsstoß (${RANDOM_FILTER_LABELS[filter]}): ~${Math.round(cutDeg)}° Schnitt in ${pocket.label}.`,
+      tip: `Random Shot (${RANDOM_FILTER_LABELS[filter]}): ~${Math.round(cutDeg)}° cut into ${pocket.label}.`,
     };
   }
 
@@ -633,7 +633,7 @@ export function generateStageShot(
         targetPocketId: pocket.id,
         targetBallId: ballId,
         cutAngleDeg: analysis.fraction.cutAngleDeg,
-        tip: `Stufe ${stage} (${meta.compactLabel}) · ~${analysis.fraction.cutAngleDeg.toFixed(0)}° Schnitt in ${pocket.label}.`,
+        tip: `Stage ${stage} (${analysis.svb.compactCue}) · ~${analysis.fraction.cutAngleDeg.toFixed(0)}° cut into ${pocket.label}.`,
       };
     }
   }
@@ -655,7 +655,7 @@ export function generateStageShot(
     targetPocketId: fallbackPocketId,
     targetBallId: ballId,
     cutAngleDeg: (meta.minDeg + meta.maxDeg) * 0.5,
-    tip: `Stufe ${stage} (${meta.compactLabel}) in ${fallbackPocketId}.`,
+    tip: `Stage ${stage} (${meta.compactLabel}) into ${fallbackPocketId}.`,
   };
 }
 
@@ -674,8 +674,8 @@ export function generateStageFocusSequence(
     const ballId = (i % 9) + 1; // Balls 1..9, then 1
     const shot = generateStageShot(table, stage, ballId);
     steps.push({
-      label: `Stufe ${stage} · ${meta.compactLabel} (${Math.round(shot.cutAngleDeg)}°)`,
-      tip: `Fokus ${i + 1}/${count}: ${meta.compactLabel} (~${Math.round(shot.cutAngleDeg)}°).`,
+      label: `Stage ${stage} · ${meta.compactLabel} (${Math.round(shot.cutAngleDeg)}°)`,
+      tip: `Focus ${i + 1}/${count}: ${meta.compactLabel} (~${Math.round(shot.cutAngleDeg)}°).`,
       targetBallId: shot.targetBallId,
       targetPocketId: shot.targetPocketId,
       balls: shot.normalizedBalls,

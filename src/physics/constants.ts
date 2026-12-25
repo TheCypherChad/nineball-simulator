@@ -42,7 +42,7 @@ export const TABLE_SPECS: Record<TableSize, TableSpec> = {
   },
   '9ft': {
     id: '9ft',
-    label: '9-ft Turniertisch (254 × 127 cm)',
+    label: '9-ft Tournament (254 × 127 cm)',
     shortLabel: '9-ft',
     length: 2.54, // 100 inches
     width: 1.27, // 50 inches
@@ -59,20 +59,20 @@ export interface PocketSpec {
 export const POCKET_SPECS: Record<PocketDifficulty, PocketSpec> = {
   standard: {
     id: 'standard',
-    label: 'Lokal / Großzügig (4,75″)',
+    label: 'League / Generous (4.75″)',
     cornerMouth: 0.12065, // 4.75 in (12.1 cm)
     sideMouth: 0.13018, // 5.125 in (13.0 cm)
   },
   brunswick: {
     id: 'brunswick',
-    label: 'Brunswick / WPA (4,5″)',
-    cornerMouth: 0.1143, // 4.50 in (11.4 cm = exakt 2,0 Kugeln)
+    label: 'Brunswick / WPA (4.5″)',
+    cornerMouth: 0.1143, // 4.50 in (11.4 cm = exact 2.0 balls)
     sideMouth: 0.12383, // 4.875 in (12.4 cm)
   },
   tight: {
     id: 'tight',
-    label: 'Pro-Cut / Tight (4,25″)',
-    cornerMouth: 0.10795, // 4.25 in (10.8 cm = 1,89 Kugeln)
+    label: 'Pro-Cut / Tight (4.25″)',
+    cornerMouth: 0.10795, // 4.25 in (10.8 cm = 1.89 balls)
     sideMouth: 0.11748, // 4.625 in (11.7 cm)
   },
 };
@@ -99,7 +99,7 @@ export const SHAFT_SPECS: Record<ShaftType, ShaftSpec> = {
   },
   'low-deflection': {
     id: 'low-deflection',
-    label: 'Low-Deflection / Carbon (12,0 mm)',
+    label: 'Low-Deflection / Carbon (12.0 mm)',
     shortLabel: 'Carbon LD',
     tipDiameter: 0.012,
     buttDiameter: 0.0315,
@@ -149,37 +149,37 @@ export const STANCE_PRESETS: Record<
   { label: string; eyeHeightCm: number; eyeDistCm: number; desc: string }
 > = {
   low: {
-    label: 'Tief (Kinn am Queue)',
+    label: 'Low (Chin on Cue)',
     eyeHeightCm: 10,
     eyeDistCm: 58,
-    desc: 'Snooker-/Modern-Pool-Haltung, sehr flacher Einblick',
+    desc: 'Snooker / modern pool stance, very low sightline',
   },
   medium: {
-    label: 'Mittel (Standard)',
+    label: 'Medium (Standard)',
     eyeHeightCm: 16,
     eyeDistCm: 64,
-    desc: 'Ausgewogene Pool-Haltung für 185 cm Körpergröße',
+    desc: 'Balanced pool stance for 185 cm player height',
   },
   upright: {
-    label: 'Aufrecht',
+    label: 'Upright',
     eyeHeightCm: 26,
     eyeDistCm: 72,
-    desc: 'Mehr Übersicht über den Tisch, steilerer Winkel',
+    desc: 'More table overview, steeper viewing angle',
   },
 };
 
 // Official 9-Ball colors (1-8 solid, 9 yellow stripe)
 export const BALL_COLORS: Record<number, { color: string; stripe: boolean; name: string }> = {
-  0: { color: '#f8f5ec', stripe: false, name: 'Weiße' },
-  1: { color: '#facc15', stripe: false, name: '1 (Gelb)' },
-  2: { color: '#2563eb', stripe: false, name: '2 (Blau)' },
-  3: { color: '#dc2626', stripe: false, name: '3 (Rot)' },
-  4: { color: '#7c3aed', stripe: false, name: '4 (Lila)' },
+  0: { color: '#f8f5ec', stripe: false, name: 'Cue Ball' },
+  1: { color: '#facc15', stripe: false, name: '1 (Yellow)' },
+  2: { color: '#2563eb', stripe: false, name: '2 (Blue)' },
+  3: { color: '#dc2626', stripe: false, name: '3 (Red)' },
+  4: { color: '#7c3aed', stripe: false, name: '4 (Purple)' },
   5: { color: '#ea580c', stripe: false, name: '5 (Orange)' },
-  6: { color: '#15803d', stripe: false, name: '6 (Grün)' },
-  7: { color: '#7f1d1d', stripe: false, name: '7 (Braun)' },
-  8: { color: '#111827', stripe: false, name: '8 (Schwarz)' },
-  9: { color: '#eab308', stripe: true, name: '9 (Gelb-Streifen)' },
+  6: { color: '#15803d', stripe: false, name: '6 (Green)' },
+  7: { color: '#7f1d1d', stripe: false, name: '7 (Maroon)' },
+  8: { color: '#111827', stripe: false, name: '8 (Black)' },
+  9: { color: '#eab308', stripe: true, name: '9 (Yellow Stripe)' },
 };
 
 export function standingEyeHeightAboveSlate(heightCm: number): number {

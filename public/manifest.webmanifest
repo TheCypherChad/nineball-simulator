@@ -1,7 +1,7 @@
 {
-  "name": "9-Ball Ziel- & Physik-Simulator",
+  "name": "9-Ball Aiming & Physics Simulator",
   "short_name": "9-Ball Sim",
-  "description": "Realistischer 3D 9-Ball-Billard-Simulator mit Körpergrößen-Kamera, Ghost Ball, Blind-Zielen und echter 3D-Billardphysik.",
+  "description": "Realistic 3D 9-Ball Pool Simulator with player-height camera, SVB aiming, Ghost Ball, Stage Quiz, and authentic 3D billiard physics.",
   "start_url": "./",
   "display": "standalone",
   "orientation": "any",

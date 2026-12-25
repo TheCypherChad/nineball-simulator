@@ -32,6 +32,7 @@ import {
   RANDOM_FILTER_LABELS,
   RandomShotFilter,
 } from '../drills/drills';
+import { SVB_STAGE_META, SvbStageNumber } from '../aiming/aiming';
 import {
   exportFullBackupJson,
   importFullBackupJson,
@@ -51,6 +52,8 @@ interface ControlDrawerProps {
   randomFilter: RandomShotFilter;
   onChangeRandomFilter: (f: RandomShotFilter) => void;
   onGenerateRandomShot: (f?: RandomShotFilter) => void;
+  onStartStageFocus: (stage: SvbStageNumber) => void;
+  onStartQuiz: () => void;
   onSelectDrill: (drill: DrillDefinition) => void;
   onLoadFullRack: () => void;
   onSaveCustomDrill: (name: string) => void;
@@ -84,6 +87,8 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
   randomFilter,
   onChangeRandomFilter,
   onGenerateRandomShot,
+  onStartStageFocus,
+  onStartQuiz,
   onSelectDrill,
   onLoadFullRack,
   onSaveCustomDrill,
@@ -224,6 +229,72 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
           {/* TAB 1: DRILLS & RANDOM TRAINER */}
           {tab === 'drills' && (
             <>
+              {/* 10er-Fokus-Drill pro Stufe + Stufen-Quiz */}
+              <div className="p-3.5 rounded-xl bg-gradient-to-br from-orange-500/15 to-pink-500/10 border border-orange-400/35 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-bold text-white flex items-center gap-1.5">
+                      <Target className="w-3.5 h-3.5 text-orange-400" />
+                      10er-Fokus-Drill pro Stufe
+                    </div>
+                    <div className="text-[11px] text-slate-300">
+                      10 variierte Lagen genau für eine Stufe – perfekt zum Einschleifen
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onStartQuiz();
+                      onClose();
+                    }}
+                    className="shrink-0 px-2.5 py-1.5 rounded-lg bg-violet-500 hover:bg-violet-400 text-white text-[11px] font-bold shadow transition"
+                  >
+                    Stufen-Quiz
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {SVB_STAGE_META.map((m) => (
+                    <button
+                      key={m.stage}
+                      type="button"
+                      onClick={() => {
+                        onStartStageFocus(m.stage);
+                        onClose();
+                      }}
+                      className={`p-2 rounded-xl border text-left transition ${
+                        activeDrillId === `focus-stage-${m.stage}`
+                          ? 'bg-orange-400/25 border-orange-300 text-white'
+                          : m.targetZone === 'contact'
+                            ? 'bg-slate-950/75 border-cyan-500/30 hover:border-cyan-400/70 text-slate-200'
+                            : m.targetZone === 'cueball'
+                              ? 'bg-slate-950/75 border-pink-500/30 hover:border-pink-400/70 text-slate-200'
+                              : 'bg-slate-950/75 border-orange-500/30 hover:border-orange-400/70 text-slate-200'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between text-[10px] font-bold">
+                        <span
+                          className={
+                            m.targetZone === 'contact'
+                              ? 'text-cyan-300'
+                              : m.targetZone === 'cueball'
+                                ? 'text-pink-300'
+                                : 'text-orange-300'
+                          }
+                        >
+                          {m.targetLabel}
+                        </span>
+                        <span className="text-slate-400 font-mono">
+                          {m.angleRangeLabel}
+                        </span>
+                      </div>
+                      <div className="text-[11px] font-semibold text-white mt-0.5">
+                        {m.cuePositionLabel} · 10× Drill
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               {/* Endless Random Shot Trainer */}
               <div className="p-3.5 rounded-xl bg-gradient-to-br from-emerald-500/15 to-sky-500/10 border border-emerald-400/35 space-y-2.5">
                 <div className="flex items-center justify-between">

@@ -44,6 +44,8 @@ import {
   evaluateBlindAim,
   normalizeAngle,
   selectTargetBallAndPocket,
+  SVB_STAGE_META,
+  SvbStageNumber,
 } from './aiming/aiming';
 import {
   BUILTIN_DRILLS,
@@ -51,6 +53,8 @@ import {
   DrillDefinition,
   DrillSequenceStep,
   generateRandomShot,
+  generateStageFocusSequence,
+  generateStageShot,
   instantiateDrillBalls,
   instantiateNormalizedBalls,
   instantiatePositionZone,
@@ -108,8 +112,13 @@ export function App() {
     BUILTIN_DRILLS[0].id
   );
   const [sequenceSteps, setSequenceSteps] = useState<DrillSequenceStep[] | null>(null);
+  const [sequenceTitle, setSequenceTitle] = useState<string>('Parcours');
+  const [focusStage, setFocusStage] = useState<SvbStageNumber | null>(null);
   const [sequenceIndex, setSequenceIndex] = useState(0);
   const [sequenceCompleted, setSequenceCompleted] = useState<number[]>([]);
+  const [quizGuess, setQuizGuess] = useState<SvbStageNumber | null>(null);
+  const [quizStats, setQuizStats] = useState({ total: 0, correct: 0, streak: 0 });
+  const lastQuizStageRef = useRef<SvbStageNumber | null>(null);
   const [randomFilter, setRandomFilter] = useState<RandomShotFilter>('all');
   const [activeTip, setActiveTip] = useState<string>(BUILTIN_DRILLS[0].tip);
   const [balls, setBalls] = useState<BallState[]>(() =>
@@ -165,11 +174,13 @@ export function App() {
   const sequenceRef = useRef<{
     steps: DrillSequenceStep[] | null;
     index: number;
+    focusStage: SvbStageNumber | null;
     tableGeometry: typeof tableGeometry;
     trainingMode: TrainingMode;
   }>({
     steps: null,
     index: 0,
+    focusStage: null,
     tableGeometry,
     trainingMode: 'learn',
   });
@@ -190,6 +201,7 @@ export function App() {
   sequenceRef.current = {
     steps: sequenceSteps,
     index: sequenceIndex,
+    focusStage,
     tableGeometry,
     trainingMode,
   };
@@ -305,7 +317,7 @@ export function App() {
       if (!cue || !tb) return;
 
       const directToBall = Math.atan2(tb.z - cue.z, tb.x - cue.x);
-      if (mode === 'blind') {
+      if (mode === 'blind' || mode === 'quiz') {
         const randomOffsetDeg =
           (Math.random() > 0.5 ? 1 : -1) * (3.2 + Math.random() * 3.8);
         setAimAngle(normalizeAngle(directToBall + (randomOffsetDeg * Math.PI) / 180));
@@ -460,6 +472,7 @@ export function App() {
     elevationDeg,
     showGhostBall,
     trainingMode,
+    quizGuess,
     aimAnalysis,
     blindEval,
     lastShotEvents,
@@ -479,6 +492,7 @@ export function App() {
     elevationDeg,
     showGhostBall,
     trainingMode,
+    quizGuess,
     aimAnalysis,
     blindEval,
     lastShotEvents,
@@ -762,14 +776,31 @@ export function App() {
                       }
                     }, 950);
                   } else {
+                    const isFocus = seq.focusStage !== null;
                     showToast(
-                      'SVB-Parcours 6/6 komplett geschafft! Weiße zurück am Start (Kugel 1).'
+                      isFocus
+                        ? `10er-Fokus Stufe ${seq.focusStage} komplett geschafft! 10 neue Lagen werden generiert...`
+                        : 'SVB-Parcours 6/6 komplett geschafft! Weiße zurück am Start (Kugel 1).'
                     );
                     clearSequenceTimer();
                     sequenceTimerRef.current = window.setTimeout(() => {
                       sequenceTimerRef.current = null;
                       const latest = sequenceRef.current;
-                      if (latest.steps) {
+                      if (latest.focusStage !== null) {
+                        const freshSteps = generateStageFocusSequence(
+                          latest.tableGeometry,
+                          latest.focusStage,
+                          10
+                        );
+                        setSequenceSteps(freshSteps);
+                        setSequenceCompleted([]);
+                        loadSequenceStepRef.current(
+                          freshSteps,
+                          0,
+                          latest.tableGeometry,
+                          latest.trainingMode
+                        );
+                      } else if (latest.steps) {
                         setSequenceCompleted([]);
                         loadSequenceStepRef.current(
                           latest.steps,
@@ -821,14 +852,18 @@ export function App() {
       }
 
       // 3. Render 3D Scene
-      const inBlindUnrevealed = rs.trainingMode === 'blind' && !rs.blindEval;
+      const inBlindUnrevealed =
+        (rs.trainingMode === 'blind' && !rs.blindEval) ||
+        (rs.trainingMode === 'quiz' && rs.quizGuess === null);
       const aimSys: AimingSystem = rs.profile.aimingSystem ?? 'svb';
       const helpersActive =
         rs.trainingMode === 'learn'
           ? rs.showGhostBall
           : rs.trainingMode === 'blind'
             ? Boolean(rs.blindEval)
-            : false;
+            : rs.trainingMode === 'quiz'
+              ? rs.quizGuess !== null
+              : false;
 
       mgr.syncState(
         {
@@ -994,7 +1029,13 @@ export function App() {
 
   const handleSnapToGhost = useCallback(
     (useThrowComp: boolean) => {
-      if (!aimAnalysis || trainingMode === 'blind') return;
+      if (
+        !aimAnalysis ||
+        trainingMode === 'blind' ||
+        (trainingMode === 'quiz' && quizGuess === null)
+      ) {
+        return;
+      }
       setAimAngle(
         useThrowComp ? aimAnalysis.compensatedAimAngle : aimAnalysis.geometricAimAngle
       );
@@ -1004,7 +1045,7 @@ export function App() {
           : 'Exakt auf Ideallinie ausgerichtet'
       );
     },
-    [aimAnalysis, trainingMode, showToast]
+    [aimAnalysis, trainingMode, quizGuess, showToast]
   );
 
   // Reset Shot to exact starting positions (key R)
@@ -1045,8 +1086,11 @@ export function App() {
     (filterOverride?: RandomShotFilter) => {
       clearSequenceTimer();
       setSequenceSteps(null);
+      setFocusStage(null);
+      setSequenceTitle('Parcours');
       setSequenceIndex(0);
       setSequenceCompleted([]);
+      setQuizGuess(null);
       const f = filterOverride ?? randomFilter;
       simRunningRef.current = false;
       isReplayRunRef.current = false;
@@ -1091,6 +1135,109 @@ export function App() {
     ]
   );
 
+  // Start 10-Shot Focus Drill for a single SVB stage (1..6)
+  const handleStartStageFocus = useCallback(
+    (stage: SvbStageNumber) => {
+      clearSequenceTimer();
+      simRunningRef.current = false;
+      isReplayRunRef.current = false;
+      timeScaleRef.current = 1.0;
+      strokeAnimRef.current.phase = 'idle';
+
+      const meta = SVB_STAGE_META.find((m) => m.stage === stage) ?? SVB_STAGE_META[3];
+      const steps = generateStageFocusSequence(tableGeometry, stage, 10);
+      const nextMode: TrainingMode = trainingMode === 'quiz' ? 'learn' : trainingMode;
+      if (trainingMode === 'quiz') {
+        setTrainingMode('learn');
+      }
+      setQuizGuess(null);
+      setActiveDrillId(`focus-stage-${stage}`);
+      setFocusStage(stage);
+      setSequenceTitle(`Fokus · ${meta.compactLabel}`);
+      setSequenceSteps(steps);
+      setSequenceCompleted([]);
+      setPositionZone(null);
+      setShotSpeed(2.0);
+      setTipX(0);
+      setTipY(stage === 1 ? -0.2 : 0);
+      setHasReplay(false);
+      sceneRef.current?.resetStandingOrbit();
+      loadSequenceStep(steps, 0, tableGeometry, nextMode);
+      showToast(
+        `10er-Fokus gestartet: ${meta.compactLabel} (${meta.angleRangeLabel}) – 10 variierte Lagen!`
+      );
+    },
+    [clearSequenceTimer, tableGeometry, trainingMode, loadSequenceStep, showToast]
+  );
+
+  // Generate next balanced random shot for the Stufen-Quiz
+  const handleNextQuizShot = useCallback(() => {
+    clearSequenceTimer();
+    setSequenceSteps(null);
+    setFocusStage(null);
+    setSequenceTitle('Parcours');
+    setSequenceIndex(0);
+    setSequenceCompleted([]);
+    simRunningRef.current = false;
+    isReplayRunRef.current = false;
+    timeScaleRef.current = 1.0;
+    strokeAnimRef.current.phase = 'idle';
+
+    // Pick balanced random SVB stage 1..6, avoiding immediate repeat
+    const stages: SvbStageNumber[] = [1, 2, 3, 4, 5, 6];
+    const pool = stages.filter((s) => s !== lastQuizStageRef.current);
+    const chosenStage = pool[Math.floor(Math.random() * pool.length)];
+    lastQuizStageRef.current = chosenStage;
+
+    const generated = generateStageShot(tableGeometry, chosenStage);
+    ballsRef.current = generated.balls;
+    setBalls(cloneBalls(generated.balls));
+    setResetSnapshot(cloneBalls(generated.balls));
+    setPositionZone(null);
+    setActiveDrillId('quiz');
+    setActiveTip('Stufen-Quiz: Schau erst den Winkel an (Taste 2/5) und tippe deine Stufe!');
+    setLockedPocketId(generated.targetPocketId);
+    setPreferredBallId(generated.targetBallId);
+    setShotSpeed(2.0);
+    setTipX(0);
+    setTipY(chosenStage === 1 ? -0.2 : 0);
+    setIsSimulating(false);
+    setIsReplaying(false);
+    setHasReplay(false);
+    setBlindEval(null);
+    setQuizGuess(null);
+    setLastShotEvents(null);
+    setEditMode(false);
+    sceneRef.current?.resetStandingOrbit();
+    orientAimTowardTarget(
+      generated.balls,
+      tableGeometry,
+      generated.targetBallId,
+      generated.targetPocketId,
+      'quiz'
+    );
+  }, [clearSequenceTimer, tableGeometry, orientAimTowardTarget]);
+
+  const handleQuizAnswer = useCallback(
+    (guessedStage: SvbStageNumber) => {
+      if (!aimAnalysis || quizGuess !== null) return;
+      const actualStage = aimAnalysis.svb.stage;
+      const isCorrect = guessedStage === actualStage;
+      setQuizGuess(guessedStage);
+      setQuizStats((prev) => ({
+        total: prev.total + 1,
+        correct: prev.correct + (isCorrect ? 1 : 0),
+        streak: isCorrect ? prev.streak + 1 : 0,
+      }));
+      if (isCorrect) {
+        showToast(`Richtig! ${aimAnalysis.svb.compactCue} (${aimAnalysis.fraction.cutAngleDeg.toFixed(1)}°)`);
+      } else {
+        showToast(`Richtig wäre: ${aimAnalysis.svb.compactCue} (${aimAnalysis.fraction.cutAngleDeg.toFixed(1)}°)`);
+      }
+    },
+    [aimAnalysis, quizGuess, showToast]
+  );
+
   // Load Drill
   const handleSelectDrill = useCallback(
     (drill: DrillDefinition) => {
@@ -1100,6 +1247,9 @@ export function App() {
       timeScaleRef.current = 1.0;
       strokeAnimRef.current.phase = 'idle';
       setActiveDrillId(drill.id);
+      setFocusStage(null);
+      setSequenceTitle('Parcours');
+      setQuizGuess(null);
       setPositionZone(instantiatePositionZone(drill.positionZone, tableGeometry));
       setShotSpeed(drill.recommendedSpeed);
       setTipX(0);
@@ -1271,6 +1421,7 @@ export function App() {
       setTrainingMode(nextMode);
       setBlindEval(null);
       if (nextMode === 'blind') {
+        setQuizGuess(null);
         orientAimTowardTarget(
           ballsRef.current,
           tableGeometry,
@@ -1279,9 +1430,21 @@ export function App() {
           'blind'
         );
         showToast('Blind-Modus: Schau erst mit „Kontakt“ (5) den Treffpunkt an, dann zielen!');
+      } else if (nextMode === 'quiz') {
+        handleNextQuizShot();
+        showToast('Stufen-Quiz: Erkenne zuerst die Stufe – dann wird aufgelöst und du kannst stoßen!');
+      } else {
+        setQuizGuess(null);
       }
     },
-    [orientAimTowardTarget, tableGeometry, preferredBallId, lockedPocketId, showToast]
+    [
+      orientAimTowardTarget,
+      tableGeometry,
+      preferredBallId,
+      lockedPocketId,
+      handleNextQuizShot,
+      showToast,
+    ]
   );
 
   // Keyboard shortcuts for MacBook
@@ -1303,8 +1466,10 @@ export function App() {
       else if (e.key === '5') setCameraMode('contact');
       else if (e.key === 'g' || e.key === 'G') setShowGhostBall((v) => !v);
       else if (e.key === 'r' || e.key === 'R') handleResetShot();
-      else if (e.key === 'n' || e.key === 'N') handleGenerateRandomShot();
-      else if (e.key === 'b' || e.key === 'B') {
+      else if (e.key === 'n' || e.key === 'N') {
+        if (trainingMode === 'quiz') handleNextQuizShot();
+        else handleGenerateRandomShot();
+      } else if (e.key === 'b' || e.key === 'B') {
         handleSwitchMode(trainingMode === 'blind' ? 'learn' : 'blind');
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
@@ -1335,6 +1500,7 @@ export function App() {
   }, [
     handleResetShot,
     handleGenerateRandomShot,
+    handleNextQuizShot,
     handleShoot,
     handleSwitchMode,
     trainingMode,
@@ -1349,7 +1515,9 @@ export function App() {
           ? 'Fest'
           : 'Power';
 
-  const hideTelemetry = trainingMode === 'blind' && !blindEval;
+  const hideTelemetry =
+    (trainingMode === 'blind' && !blindEval) ||
+    (trainingMode === 'quiz' && quizGuess === null);
   const activeAimSys: AimingSystem =
     profile.aimingSystem === 'ghost' || profile.aimingSystem === 'both'
       ? profile.aimingSystem
@@ -1369,8 +1537,9 @@ export function App() {
             <div className="flex items-center rounded-full bg-slate-950/80 border border-slate-700/70 backdrop-blur-md p-0.5 shadow-lg">
               {(
                 [
-                  { id: 'learn', label: 'Lern-Modus' },
-                  { id: 'blind', label: 'Blind-Zielen' },
+                  { id: 'learn', label: 'Lern' },
+                  { id: 'blind', label: 'Blind' },
+                  { id: 'quiz', label: 'Quiz' },
                   { id: 'free', label: 'Frei' },
                 ] as const
               ).map(({ id, label }) => (
@@ -1382,7 +1551,9 @@ export function App() {
                     trainingMode === id
                       ? id === 'blind'
                         ? 'bg-amber-400 text-slate-950 shadow'
-                        : 'bg-sky-400 text-slate-950 shadow'
+                        : id === 'quiz'
+                          ? 'bg-violet-400 text-slate-950 shadow'
+                          : 'bg-sky-400 text-slate-950 shadow'
                       : 'text-slate-300 hover:text-white'
                   }`}
                 >
@@ -1411,12 +1582,18 @@ export function App() {
 
             <button
               type="button"
-              onClick={() => handleGenerateRandomShot()}
+              onClick={() =>
+                trainingMode === 'quiz'
+                  ? handleNextQuizShot()
+                  : handleGenerateRandomShot()
+              }
               className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/45 backdrop-blur-md text-[11px] font-bold text-emerald-200 shadow-lg transition"
               title="Neuer Zufallsstoß (Taste N)"
             >
               <Shuffle className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Zufall</span>
+              <span className="hidden sm:inline">
+                {trainingMode === 'quiz' ? 'Nächste' : 'Zufall'}
+              </span>
             </button>
 
             <button
@@ -1477,60 +1654,96 @@ export function App() {
           </div>
         </div>
 
-        {/* LIVE AIMING TELEMETRY PILL */}
+        {/* LIVE AIMING TELEMETRY PILL (Compact 2-Word Badge + 3-Punkt-Balken!) */}
         {!hideTelemetry && aimAnalysis && !editMode && (
           <div className="flex justify-center">
             <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-x-2 gap-y-1 px-3 py-1.5 rounded-2xl sm:rounded-full bg-slate-950/85 border border-slate-700/75 backdrop-blur-md shadow-xl text-xs max-w-full">
-              <span className="font-bold text-sky-300">
-                {aimAnalysis.fraction.label}
-              </span>
-              <span className="text-slate-500">·</span>
-              <span className="font-mono text-slate-200">
+              <span className="font-mono font-bold text-slate-100">
                 {aimAnalysis.fraction.cutAngleDeg.toFixed(1)}°
               </span>
 
               {activeAimSys !== 'ghost' && activeEdgeInfo && (
                 <>
-                  <span className="text-slate-500">·</span>
+                  <span className="text-slate-600">·</span>
                   <span
-                    className={`px-2 py-0.5 rounded-full border text-[11px] font-bold ${
-                      activeEdgeInfo.usesCueBallEdge
+                    className={`px-2 py-0.5 rounded-full border text-[11px] font-extrabold tracking-tight ${
+                      activeEdgeInfo.targetZone === 'cueball'
                         ? 'bg-pink-500/20 border-pink-400/60 text-pink-200'
-                        : 'bg-orange-500/20 border-orange-400/60 text-orange-200'
+                        : activeEdgeInfo.targetZone === 'contact'
+                          ? 'bg-cyan-500/20 border-cyan-400/60 text-cyan-200'
+                          : 'bg-orange-500/20 border-orange-400/60 text-orange-200'
                     }`}
                     title={activeEdgeInfo.detail}
                   >
-                    {activeEdgeInfo.shortCue}
+                    {activeEdgeInfo.compactCue}
                   </span>
+
+                  {/* 3-Punkt-Balken: Außen | Mitte | Innen */}
+                  {activeEdgeInfo.targetZone !== 'cueball' && (
+                    <div
+                      className="flex items-center rounded-full bg-slate-900/95 border border-slate-700/80 p-0.5 text-[10px] font-bold"
+                      title={activeEdgeInfo.detail}
+                    >
+                      {(
+                        [
+                          { id: 'outside', label: 'Außen' },
+                          { id: 'center', label: 'Mitte' },
+                          { id: 'inside', label: 'Innen' },
+                        ] as const
+                      ).map((seg) => {
+                        const isActive = activeEdgeInfo.cuePosition === seg.id;
+                        const isUnusedOnContact =
+                          activeEdgeInfo.targetZone === 'contact' &&
+                          seg.id === 'outside';
+                        return (
+                          <span
+                            key={seg.id}
+                            className={`px-1.5 py-0.5 rounded-full transition ${
+                              isActive
+                                ? activeEdgeInfo.targetZone === 'contact'
+                                  ? 'bg-cyan-400 text-slate-950 shadow-sm'
+                                  : 'bg-orange-400 text-slate-950 shadow-sm'
+                                : isUnusedOnContact
+                                  ? 'text-slate-700'
+                                  : 'text-slate-400'
+                            }`}
+                          >
+                            {seg.label}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
                 </>
               )}
 
               {activeAimSys === 'ghost' && (
                 <>
-                  <span className="hidden sm:inline text-slate-500">·</span>
-                  <span className="hidden sm:inline text-slate-300">
-                    {aimAnalysis.fraction.overlapPercent}% Überlappung
+                  <span className="text-slate-600">·</span>
+                  <span className="font-bold text-sky-300">
+                    {aimAnalysis.fraction.label} ({aimAnalysis.fraction.overlapPercent}%)
                   </span>
                 </>
               )}
 
               {Math.abs(aimAnalysis.throwShiftDeg) >= 0.35 && (
                 <>
-                  <span className="text-slate-500">·</span>
+                  <span className="hidden sm:inline text-slate-600">·</span>
                   <button
                     type="button"
                     onClick={() => handleSnapToGhost(true)}
-                    className="text-amber-300 hover:text-amber-200 font-medium flex items-center gap-1"
+                    className="hidden sm:flex text-amber-300 hover:text-amber-200 font-medium items-center gap-1"
                     title="Klicken um auf die Throw-/Squirt-korrigierte Linie auszurichten"
                   >
                     <Sparkles className="w-3 h-3" />
-                    Throw {aimAnalysis.throwShiftDeg > 0 ? '+' : ''}
+                    {aimAnalysis.throwShiftDeg > 0 ? '+' : ''}
                     {aimAnalysis.throwShiftDeg.toFixed(1)}°
                   </button>
                 </>
               )}
 
-              {trainingMode === 'learn' && (
+              {(trainingMode === 'learn' ||
+                (trainingMode === 'quiz' && quizGuess !== null)) && (
                 <div className="flex items-center gap-1 ml-0.5">
                   <div className="flex items-center rounded-full bg-slate-900/90 border border-slate-700/80 p-0.5">
                     {(
@@ -1571,12 +1784,95 @@ export function App() {
           </div>
         )}
 
-        {/* SEQUENTIAL DRILL BAR (e.g. SVB 1 -> 6 Single-Ball Course with Auto Cue-Reset) */}
+        {/* STUFEN-QUIZ CARD (Winkel erkennen vor dem Stoß!) */}
+        {trainingMode === 'quiz' && aimAnalysis && !editMode && (
+          <div className="flex justify-center">
+            {quizGuess === null ? (
+              <div className="pointer-events-auto px-3.5 py-2.5 rounded-2xl bg-slate-950/90 border border-violet-400/45 backdrop-blur-xl shadow-2xl max-w-[94vw] sm:max-w-xl space-y-2">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="text-xs font-bold text-white">
+                    Stufen-Quiz: Welche Referenz für diesen Winkel?
+                  </div>
+                  {quizStats.total > 0 && (
+                    <span className="text-[11px] font-mono text-violet-300 shrink-0">
+                      {quizStats.correct}/{quizStats.total} richtig
+                      {quizStats.streak >= 2 ? ` · 🔥${quizStats.streak}` : ''}
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {SVB_STAGE_META.map((m) => (
+                    <button
+                      key={m.stage}
+                      type="button"
+                      onClick={() => handleQuizAnswer(m.stage)}
+                      className={`px-2 py-1.5 rounded-xl border text-left transition ${
+                        m.targetZone === 'contact'
+                          ? 'bg-cyan-500/10 hover:bg-cyan-500/25 border-cyan-400/40'
+                          : m.targetZone === 'cueball'
+                            ? 'bg-pink-500/10 hover:bg-pink-500/25 border-pink-400/40'
+                            : 'bg-orange-500/10 hover:bg-orange-500/25 border-orange-400/40'
+                      }`}
+                    >
+                      <div
+                        className={`text-[10px] font-bold leading-tight ${
+                          m.targetZone === 'contact'
+                            ? 'text-cyan-300'
+                            : m.targetZone === 'cueball'
+                              ? 'text-pink-300'
+                              : 'text-orange-300'
+                        }`}
+                      >
+                        {m.targetLabel}
+                      </div>
+                      <div className="flex items-baseline justify-between gap-1 mt-0.5">
+                        <span className="text-[11px] font-extrabold text-white">
+                          {m.cuePositionLabel}
+                        </span>
+                        <span className="text-[9px] text-slate-400 font-mono">
+                          {m.angleRangeLabel}
+                        </span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div
+                className={`pointer-events-auto flex flex-wrap items-center justify-center gap-2 px-3.5 py-2 rounded-2xl border backdrop-blur-xl shadow-2xl max-w-[94vw] ${
+                  quizGuess === aimAnalysis.svb.stage
+                    ? 'bg-emerald-950/90 border-emerald-400/60 text-emerald-100'
+                    : 'bg-amber-950/90 border-amber-400/60 text-amber-100'
+                }`}
+              >
+                <span className="text-xs font-extrabold">
+                  {quizGuess === aimAnalysis.svb.stage
+                    ? `✓ Richtig! ${aimAnalysis.svb.compactCue}`
+                    : `✗ Getippt: ${
+                        SVB_STAGE_META.find((m) => m.stage === quizGuess)?.compactLabel
+                      } → Richtig: ${aimAnalysis.svb.compactCue}`}
+                </span>
+                <span className="text-[11px] opacity-80 font-mono">
+                  ({aimAnalysis.fraction.cutAngleDeg.toFixed(1)}°)
+                </span>
+                <button
+                  type="button"
+                  onClick={handleNextQuizShot}
+                  className="px-2.5 py-1 rounded-full bg-violet-400 hover:bg-violet-300 text-slate-950 text-[11px] font-extrabold transition"
+                >
+                  Nächste Frage →
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* SEQUENTIAL DRILL BAR (6-Step SVB Parcours OR 10-Step Focus Drill!) */}
         {sequenceSteps && !editMode && (
           <div className="flex justify-center">
             <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 px-3 py-1 rounded-full bg-slate-950/85 border border-emerald-500/40 backdrop-blur-md shadow-xl text-[11px]">
               <span className="font-bold text-emerald-300">
-                Parcours {sequenceIndex + 1}/{sequenceSteps.length}
+                {sequenceTitle} {sequenceIndex + 1}/{sequenceSteps.length}
               </span>
               <span className="text-slate-600">·</span>
               <div className="flex items-center gap-1">
@@ -1586,7 +1882,7 @@ export function App() {
                   const ballCol = BALL_COLORS[step.targetBallId]?.color ?? '#facc15';
                   return (
                     <button
-                      key={step.targetBallId}
+                      key={`${idx}-${step.targetBallId}`}
                       type="button"
                       disabled={isSimulating}
                       onClick={() =>
@@ -1597,7 +1893,7 @@ export function App() {
                           trainingMode
                         )
                       }
-                      title={`${step.label} – klicken um direkt zu Kugel ${step.targetBallId} zu springen`}
+                      title={`${step.label} – klicken um direkt zu Stoß ${idx + 1} zu springen`}
                       className={`relative w-6 h-6 rounded-full text-[11px] font-extrabold flex items-center justify-center transition border-2 ${
                         isActive
                           ? 'scale-110 border-white shadow-[0_0_10px_rgba(255,255,255,0.65)] text-slate-950'
@@ -1613,7 +1909,7 @@ export function App() {
                             : '#ffffff',
                       }}
                     >
-                      {step.targetBallId}
+                      {focusStage !== null ? idx + 1 : step.targetBallId}
                       {isDone && (
                         <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 border border-slate-950" />
                       )}
@@ -1952,6 +2248,8 @@ export function App() {
         randomFilter={randomFilter}
         onChangeRandomFilter={setRandomFilter}
         onGenerateRandomShot={handleGenerateRandomShot}
+        onStartStageFocus={handleStartStageFocus}
+        onStartQuiz={() => handleSwitchMode('quiz')}
         onSelectDrill={handleSelectDrill}
         onLoadFullRack={handleLoadFullRack}
         onSaveCustomDrill={handleSaveCustomDrill}

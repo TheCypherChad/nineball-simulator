@@ -20,14 +20,111 @@ export type SvbReferenceEdge =
   | 'cueball-left'
   | 'cueball-right';
 
+export type SvbStageNumber = 1 | 2 | 3 | 4 | 5 | 6;
+export type SvbTargetZone = 'contact' | 'outer-edge' | 'cueball';
+export type SvbCuePosition = 'outside' | 'center' | 'inside' | 'cueball';
+
+export interface SvbStageMeta {
+  stage: SvbStageNumber;
+  targetZone: SvbTargetZone;
+  targetLabel: string;
+  cuePosition: SvbCuePosition;
+  cuePositionLabel: string;
+  compactLabel: string;
+  angleRangeLabel: string;
+  minDeg: number;
+  maxDeg: number;
+}
+
+export const SVB_STAGE_META: SvbStageMeta[] = [
+  {
+    stage: 1,
+    targetZone: 'contact',
+    targetLabel: 'Kontaktpunkt',
+    cuePosition: 'center',
+    cuePositionLabel: 'Mitte',
+    compactLabel: 'Kontaktpunkt · Mitte',
+    angleRangeLabel: '< 4°',
+    minDeg: 0.5,
+    maxDeg: 3.3,
+  },
+  {
+    stage: 2,
+    targetZone: 'contact',
+    targetLabel: 'Kontaktpunkt',
+    cuePosition: 'inside',
+    cuePositionLabel: 'Innen',
+    compactLabel: 'Kontaktpunkt · Innen',
+    angleRangeLabel: '4–15°',
+    minDeg: 5.5,
+    maxDeg: 13.5,
+  },
+  {
+    stage: 3,
+    targetZone: 'outer-edge',
+    targetLabel: 'Außenkante',
+    cuePosition: 'outside',
+    cuePositionLabel: 'Außen',
+    compactLabel: 'Außenkante · Außen',
+    angleRangeLabel: '15–23°',
+    minDeg: 16.5,
+    maxDeg: 21.8,
+  },
+  {
+    stage: 4,
+    targetZone: 'outer-edge',
+    targetLabel: 'Außenkante',
+    cuePosition: 'center',
+    cuePositionLabel: 'Mitte',
+    compactLabel: 'Außenkante · Mitte',
+    angleRangeLabel: '23–31°',
+    minDeg: 24.2,
+    maxDeg: 29.8,
+  },
+  {
+    stage: 5,
+    targetZone: 'outer-edge',
+    targetLabel: 'Außenkante',
+    cuePosition: 'inside',
+    cuePositionLabel: 'Innen',
+    compactLabel: 'Außenkante · Innen',
+    angleRangeLabel: '31–39°',
+    minDeg: 32.2,
+    maxDeg: 37.8,
+  },
+  {
+    stage: 6,
+    targetZone: 'cueball',
+    targetLabel: 'Weißen-Kante',
+    cuePosition: 'cueball',
+    cuePositionLabel: 'Dünn',
+    compactLabel: 'Weißen-Kante',
+    angleRangeLabel: '> 39°',
+    minDeg: 41.5,
+    maxDeg: 56.0,
+  },
+];
+
 export interface SvbShaftAimInfo {
+  /** 1..6 SVB stage index */
+  stage: SvbStageNumber;
+  /** 2-Ziele target zone on object ball (or cueball edge for thin cuts) */
+  targetZone: SvbTargetZone;
+  /** Short German target zone name ("Kontaktpunkt", "Außenkante", "Weißen-Kante") */
+  targetLabel: string;
+  /** Queue reference position ("outside" | "center" | "inside" | "cueball") */
+  cuePosition: SvbCuePosition;
+  /** Short German cue position ("Außen", "Mitte", "Innen", or overlap %) */
+  cuePositionLabel: string;
+  /** Ultra-compact 2-word HUD badge (e.g. "Außenkante · Mitte") */
+  compactCue: string;
   /** Which physical edge on the cue/cue-ball to sight along (switches from shaft edge to cue-ball edge on thin cuts > ~38°!) */
   referenceEdge: SvbReferenceEdge;
   /** Lateral offset (meters) of that reference edge from cue center (+ = right, - = left) */
   referenceOffsetM: number;
   /** Whether we've "run out of room on the shaft" and switched to Edge of Cue Ball (Video 2) */
   usesCueBallEdge: boolean;
-  /** Short clear German instruction for the HUD (e.g. "Rechte Ferrule → Linke Kante") */
+  /** Short clear German instruction for the HUD (e.g. "Stufe 4: Center → rechte Außenkante") */
   shortCue: string;
   /** Detailed explanation of the exact physical alignment on the object ball */
   detail: string;
@@ -116,8 +213,8 @@ export function computeFractionInfo(
  *   Stufe 2 ( 4°–15°): Inside Edge    → Contact Point
  *   Stufe 3 (15°–23°): Outside Edge   → Outer Edge
  *   Stufe 4 (23°–31°): Center         → Outer Edge
- *   Stufe 5 (31°–38.5°): Inside Edge  → Outer Edge
- *   Stufe 6 ( > 38.5°): Cue-Ball Edge → Overlap % (pink, Video 2)
+ *   Stufe 5 (31°–39°): Inside Edge    → Outer Edge
+ *   Stufe 6 ( > 39°):  Cue-Ball Edge  → Overlap % (pink, Video 2)
  */
 export function computeSvbShaftAim(
   objBall: BallState,
@@ -139,11 +236,17 @@ export function computeSvbShaftAim(
   // Stufe 1: Straight / nearly straight (0° .. 4°) -> Center to Contact Point
   if (cutDirection === 'straight' || cutAngleDeg < 4.0) {
     return {
+      stage: 1,
+      targetZone: 'contact',
+      targetLabel: 'Kontaktpunkt',
+      cuePosition: 'center',
+      cuePositionLabel: 'Mitte',
+      compactCue: 'Kontaktpunkt · Mitte',
       referenceEdge: 'center',
       referenceOffsetM: 0,
       usesCueBallEdge: false,
       shortCue: 'Stufe 1: Center → Contact Point',
-      detail: 'Stufe 1 (0–6°): Queue-Mitte exakt auf den blauen Kontaktpunkt.',
+      detail: 'Stufe 1 (0–4°): Queue-Mitte exakt auf den blauen Kontaktpunkt.',
       anchorX: objBall.x + backX * R,
       anchorZ: objBall.z + backZ * R,
     };
@@ -157,6 +260,12 @@ export function computeSvbShaftAim(
   const outsideWord = insideSign > 0 ? 'Linke' : 'Rechte';
   const obEdgeWord = cueSideSign < 0 ? 'linke Außenkante' : 'rechte Außenkante';
 
+  let stage: SvbStageNumber;
+  let targetZone: SvbTargetZone;
+  let targetLabel: string;
+  let cuePosition: SvbCuePosition;
+  let cuePositionLabel: string;
+  let compactCue: string;
   let referenceEdge: SvbReferenceEdge;
   let referenceOffsetM: number;
   let usesCueBallEdge = false;
@@ -165,37 +274,67 @@ export function computeSvbShaftAim(
 
   if (cutAngleDeg < 15.0) {
     // Stufe 2 (4°–15°): Inside Edge -> Contact Point
+    stage = 2;
+    targetZone = 'contact';
+    targetLabel = 'Kontaktpunkt';
+    cuePosition = 'inside';
+    cuePositionLabel = 'Innen';
+    compactCue = 'Kontaktpunkt · Innen';
     referenceEdge = insideSign > 0 ? 'shaft-right' : 'shaft-left';
     referenceOffsetM = insideSign * halfTip;
     shortCue = `Stufe 2: ${insideWord} Kante → Contact Point`;
-    detail = `Stufe 2 (2–14°): ${insideWord} Kante deiner Ferrule direkt auf den blauen Kontaktpunkt.`;
+    detail = `Stufe 2 (4–15°): ${insideWord} Kante deiner Ferrule direkt auf den blauen Kontaktpunkt.`;
   } else if (cutAngleDeg < 23.0) {
     // Stufe 3 (15°–23°): Outside Edge -> Outer Edge (flush!)
+    stage = 3;
+    targetZone = 'outer-edge';
+    targetLabel = 'Außenkante';
+    cuePosition = 'outside';
+    cuePositionLabel = 'Außen';
+    compactCue = 'Außenkante · Außen';
     referenceEdge = cueSideSign < 0 ? 'shaft-left' : 'shaft-right';
     referenceOffsetM = cueSideSign * halfTip;
     shortCue = `Stufe 3: ${outsideWord} Kante → ${obEdgeWord}`;
-    detail = `Stufe 3 (16–22°): ${outsideWord} Kante deiner Ferrule bündig an die ${obEdgeWord}.`;
+    detail = `Stufe 3 (15–23°): ${outsideWord} Kante deiner Ferrule bündig an die ${obEdgeWord}.`;
   } else if (cutAngleDeg < 31.0) {
     // Stufe 4 (23°–31°): Center -> Outer Edge (Half Ball)
+    stage = 4;
+    targetZone = 'outer-edge';
+    targetLabel = 'Außenkante';
+    cuePosition = 'center';
+    cuePositionLabel = 'Mitte';
+    compactCue = 'Außenkante · Mitte';
     referenceEdge = 'center';
     referenceOffsetM = 0;
     shortCue = `Stufe 4: Center → ${obEdgeWord}`;
-    detail = `Stufe 4 (22–30°): Queue-Mitte direkt auf die ${obEdgeWord} der Kugel.`;
+    detail = `Stufe 4 (23–31°): Queue-Mitte direkt auf die ${obEdgeWord} der Kugel.`;
   } else if (cutAngleDeg <= 39.0) {
     // Stufe 5 (31°–39°): Inside Edge -> Outer Edge (classic SVB steep cut)
+    stage = 5;
+    targetZone = 'outer-edge';
+    targetLabel = 'Außenkante';
+    cuePosition = 'inside';
+    cuePositionLabel = 'Innen';
+    compactCue = 'Außenkante · Innen';
     referenceEdge = insideSign > 0 ? 'shaft-right' : 'shaft-left';
     referenceOffsetM = insideSign * halfTip;
     shortCue = `Stufe 5: ${insideWord} Kante → ${obEdgeWord}`;
-    detail = `Stufe 5 (30–38°): ${insideWord} Kante deiner Ferrule bündig an die ${obEdgeWord} (Queue bleibt mittig auf der Weißen!).`;
+    detail = `Stufe 5 (31–39°): ${insideWord} Kante deiner Ferrule bündig an die ${obEdgeWord} (Queue bleibt mittig auf der Weißen!).`;
   } else {
     // Stufe 6 (>39°): Inside Edge of Cue Ball (pink, Video 2)
+    stage = 6;
+    targetZone = 'cueball';
+    targetLabel = 'Weißen-Kante';
+    cuePosition = 'cueball';
     usesCueBallEdge = true;
     referenceEdge = insideSign > 0 ? 'cueball-right' : 'cueball-left';
     referenceOffsetM = insideSign * R;
     const overlapMm = Math.max(0.5, (2 * R - d) * 1000);
     const overlapPct = Math.max(2, Math.round((overlapMm / (2 * R * 1000)) * 100));
+    cuePositionLabel = `${overlapPct}%`;
+    compactCue = `Weißen-Kante · ${overlapPct}%`;
     shortCue = `Stufe 6: ${insideWord} Weiße-Kante (${overlapPct}%)`;
-    detail = `Stufe 6 (>38°): ${insideWord} Kante der Weißen überlappt die ${obEdgeWord} um ${overlapMm.toFixed(1)} mm (${overlapPct}%).`;
+    detail = `Stufe 6 (>39°): ${insideWord} Kante der Weißen überlappt die ${obEdgeWord} um ${overlapMm.toFixed(1)} mm (${overlapPct}%).`;
   }
 
   // Exact 3D anchor dot on the visible front surface of the object ball where that reference line lands
@@ -204,6 +343,12 @@ export function computeSvbShaftAim(
   const frontDepth = Math.sqrt(Math.max(0, R * R - clampedLat * clampedLat));
 
   return {
+    stage,
+    targetZone,
+    targetLabel,
+    cuePosition,
+    cuePositionLabel,
+    compactCue,
     referenceEdge,
     referenceOffsetM,
     usesCueBallEdge,

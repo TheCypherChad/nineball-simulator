@@ -1,6 +1,11 @@
 import { BALL_RADIUS } from '../physics/constants';
-import { BallState, createBall } from '../physics/engine';
+import { BallState, createBall, simulateShotHeadless } from '../physics/engine';
 import { PocketId, TableGeometry } from '../physics/geometry';
+import {
+  computeAimAnalysis,
+  SVB_STAGE_META,
+  SvbStageNumber,
+} from '../aiming/aiming';
 
 export interface NormalizedBallPlacement {
   id: number; // 0 = cue, 1..9 = object
@@ -523,3 +528,159 @@ export function createFullNineBallRack(table: TableGeometry): BallState[] {
   }
   return balls;
 }
+
+/**
+ * Generates a single, physics-verified pottable shot belonging to an exact SVB stage (1..6),
+ * with varied pocket, cut direction (left/right) and distance.
+ */
+export function generateStageShot(
+  table: TableGeometry,
+  stage: SvbStageNumber,
+  ballIdOverride?: number
+): {
+  balls: BallState[];
+  normalizedBalls: NormalizedBallPlacement[];
+  targetPocketId: PocketId;
+  targetBallId: number;
+  cutAngleDeg: number;
+  tip: string;
+} {
+  const meta = SVB_STAGE_META.find((m) => m.stage === stage) ?? SVB_STAGE_META[3];
+  const margin = BALL_RADIUS * 2.3;
+  const maxX = table.halfL - margin;
+  const maxZ = table.halfW - margin;
+  const normMaxX = table.halfL - BALL_RADIUS * 1.45;
+  const normMaxZ = table.halfW - BALL_RADIUS * 1.45;
+  const ballId = ballIdOverride ?? (1 + Math.floor(Math.random() * 9));
+  const cornerPockets = table.pockets.filter((p) => p.isCorner);
+
+  const verifyOpts = {
+    speed: 2.0,
+    tipX: 0,
+    tipY: stage === 1 ? -0.25 : 0, // Slight stun on straight shots to prevent scratch
+    elevationDeg: 2,
+    shaftType: 'wood' as const,
+    enableThrow: true,
+    enableSquirt: true,
+  };
+
+  for (let attempt = 0; attempt < 90; attempt++) {
+    const pocket = cornerPockets[Math.floor(Math.random() * cornerPockets.length)];
+
+    // Place object ball 28%..62% away from the target corner pocket along a natural approach angle
+    const distOP = 0.28 + Math.random() * Math.min(0.68, table.length * 0.34);
+    const cornerInwardX = pocket.aimX > 0 ? -1 : 1;
+    const cornerInwardZ = pocket.aimZ > 0 ? -1 : 1;
+    // Approach angle from pocket inward: 22° .. 68° relative to X-axis
+    const approachAngle = ((22 + Math.random() * 46) * Math.PI) / 180;
+    const ox = pocket.aimX + cornerInwardX * Math.cos(approachAngle) * distOP;
+    const oz = pocket.aimZ + cornerInwardZ * Math.sin(approachAngle) * distOP;
+
+    if (Math.abs(ox) > maxX || Math.abs(oz) > maxZ) continue;
+
+    const toPx = pocket.aimX - ox;
+    const toPz = pocket.aimZ - oz;
+    const lenOP = Math.hypot(toPx, toPz);
+    if (lenOP < 0.24) continue;
+    const ux = toPx / lenOP;
+    const uz = toPz / lenOP;
+
+    const gx = ox - ux * 2 * BALL_RADIUS;
+    const gz = oz - uz * 2 * BALL_RADIUS;
+    if (Math.abs(gx) > maxX || Math.abs(gz) > maxZ) continue;
+
+    const cutDeg = meta.minDeg + Math.random() * (meta.maxDeg - meta.minDeg);
+    const cutSign = Math.random() > 0.5 ? 1 : -1;
+    const cutRad = (cutSign * cutDeg * Math.PI) / 180;
+
+    const backX = -(ux * Math.cos(cutRad) - uz * Math.sin(cutRad));
+    const backZ = -(ux * Math.sin(cutRad) + uz * Math.cos(cutRad));
+
+    const distCG = 0.36 + Math.random() * Math.min(0.68, table.length * 0.34);
+    const cx = gx + backX * distCG;
+    const cz = gz + backZ * distCG;
+
+    if (Math.abs(cx) > maxX || Math.abs(cz) > maxZ) continue;
+    if (Math.hypot(cx - ox, cz - oz) < 0.28) continue;
+
+    const candidateBalls = [createBall(0, cx, cz), createBall(ballId, ox, oz)];
+    const analysis = computeAimAnalysis(
+      candidateBalls,
+      table,
+      candidateBalls[1],
+      pocket,
+      verifyOpts
+    );
+    if (!analysis || analysis.svb.stage !== stage) continue;
+
+    const sim = simulateShotHeadless(
+      candidateBalls,
+      table,
+      { ...verifyOpts, aimAngle: analysis.compensatedAimAngle },
+      ballId
+    );
+    if (
+      sim.events.firstHitBallId === ballId &&
+      sim.events.pocketedIds.includes(ballId) &&
+      !sim.events.cueScratched
+    ) {
+      return {
+        balls: candidateBalls,
+        normalizedBalls: [
+          { id: 0, nx: cx / normMaxX, nz: cz / normMaxZ },
+          { id: ballId, nx: ox / normMaxX, nz: oz / normMaxZ },
+        ],
+        targetPocketId: pocket.id,
+        targetBallId: ballId,
+        cutAngleDeg: analysis.fraction.cutAngleDeg,
+        tip: `Stufe ${stage} (${meta.compactLabel}) · ~${analysis.fraction.cutAngleDeg.toFixed(0)}° Schnitt in ${pocket.label}.`,
+      };
+    }
+  }
+
+  // Deterministic fallback from the verified 6-step Parcours (guaranteed pottable & exact stage)
+  const parcours = BUILTIN_DRILLS.find((d) => d.id === 'svb-video-arc')!;
+  const fallbackStep = parcours.sequenceSteps![stage - 1];
+  const mirrorZ = Math.random() > 0.5 ? -1 : 1;
+  const fallbackPlacements: NormalizedBallPlacement[] = fallbackStep.balls.map((bp) => ({
+    id: bp.id === 0 ? 0 : ballId,
+    nx: bp.nx,
+    nz: bp.nz * mirrorZ,
+  }));
+  const fallbackPocketId: PocketId = mirrorZ < 0 ? 'BR' : 'TR';
+  const balls = instantiateNormalizedBalls(fallbackPlacements, table);
+  return {
+    balls,
+    normalizedBalls: fallbackPlacements,
+    targetPocketId: fallbackPocketId,
+    targetBallId: ballId,
+    cutAngleDeg: (meta.minDeg + meta.maxDeg) * 0.5,
+    tip: `Stufe ${stage} (${meta.compactLabel}) in ${fallbackPocketId}.`,
+  };
+}
+
+/**
+ * Generates a 10-shot Focus Drill sequence for a single SVB stage (1..6) with varied positions,
+ * pockets, and left/right cuts so the player trains the visual angle rather than one fixed spot.
+ */
+export function generateStageFocusSequence(
+  table: TableGeometry,
+  stage: SvbStageNumber,
+  count = 10
+): DrillSequenceStep[] {
+  const meta = SVB_STAGE_META.find((m) => m.stage === stage) ?? SVB_STAGE_META[3];
+  const steps: DrillSequenceStep[] = [];
+  for (let i = 0; i < count; i++) {
+    const ballId = (i % 9) + 1; // Balls 1..9, then 1
+    const shot = generateStageShot(table, stage, ballId);
+    steps.push({
+      label: `Stufe ${stage} · ${meta.compactLabel} (${Math.round(shot.cutAngleDeg)}°)`,
+      tip: `Fokus ${i + 1}/${count}: ${meta.compactLabel} (~${Math.round(shot.cutAngleDeg)}°).`,
+      targetBallId: shot.targetBallId,
+      targetPocketId: shot.targetPocketId,
+      balls: shot.normalizedBalls,
+    });
+  }
+  return steps;
+}
+

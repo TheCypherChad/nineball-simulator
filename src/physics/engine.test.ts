@@ -7,9 +7,11 @@ import {
   computeFractionInfo,
   computeSvbShaftAim,
   evaluateBlindAim,
+  SVB_STAGE_META,
 } from '../aiming/aiming';
 import {
   BUILTIN_DRILLS,
+  generateStageFocusSequence,
   instantiateDrillBalls,
   instantiateNormalizedBalls,
 } from '../drills/drills';
@@ -319,4 +321,46 @@ describe('3D Pool Physics Engine', () => {
       });
     }
   });
+
+  it('generates pottable Focus-Drill shots with exact stage & compact 2-Ziele metadata for all 6 stages', () => {
+    const brunswick7 = buildTableGeometry('7ft', 'brunswick');
+    expect(SVB_STAGE_META.length).toBe(6);
+
+    for (const meta of SVB_STAGE_META) {
+      const steps = generateStageFocusSequence(brunswick7, meta.stage, 3);
+      expect(steps.length).toBe(3);
+
+      for (const step of steps) {
+        const balls = instantiateNormalizedBalls(step.balls, brunswick7);
+        const pocket = brunswick7.pockets.find((p) => p.id === step.targetPocketId)!;
+        const ob = balls.find((b) => b.id === step.targetBallId)!;
+        const shotOpts = {
+          speed: 2.0,
+          tipX: 0,
+          tipY: meta.stage === 1 ? -0.25 : 0,
+          elevationDeg: 2,
+          shaftType: 'wood' as const,
+          enableThrow: true,
+          enableSquirt: true,
+        };
+        const analysis = computeAimAnalysis(balls, brunswick7, ob, pocket, shotOpts)!;
+        expect(analysis).not.toBeNull();
+        expect(analysis.svb.stage).toBe(meta.stage);
+        expect(analysis.svb.targetZone).toBe(meta.targetZone);
+        expect(analysis.svb.cuePosition).toBe(meta.cuePosition);
+        expect(analysis.svb.compactCue).toContain(meta.targetLabel);
+
+        const sim = simulateShotHeadless(
+          balls,
+          brunswick7,
+          { ...shotOpts, aimAngle: analysis.compensatedAimAngle },
+          ob.id
+        );
+        expect(sim.events.firstHitBallId).toBe(ob.id);
+        expect(sim.events.pocketedIds).toContain(ob.id);
+        expect(sim.events.cueScratched).toBe(false);
+      }
+    }
+  });
 });
+

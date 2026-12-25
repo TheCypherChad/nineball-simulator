@@ -815,10 +815,9 @@ export function buildAngleLabShot(
     const tz = ((backZ > 0 ? maxZ : -maxZ) - gz) / backZ;
     if (tz > 0) maxRayT = Math.min(maxRayT, tz);
   }
-  const distCG = Math.max(0.26, maxRayT);
-
-  const cx = gx + backX * distCG;
-  const cz = gz + backZ * distCG;
+  const distCG = Math.min(maxRayT, Math.max(0.24, maxRayT));
+  const cx = Math.max(-maxX, Math.min(maxX, gx + backX * distCG));
+  const cz = Math.max(-maxZ, Math.min(maxZ, gz + backZ * distCG));
 
   return {
     balls: [createBall(0, cx, cz), createBall(1, ox, oz)],

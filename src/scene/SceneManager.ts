@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import {
   BALL_RADIUS,
   CameraMode,
-  MAX_TIP_OFFSET_RATIO,
   PlayerProfile,
   SHAFT_SPECS,
   ShaftType,
@@ -14,6 +13,7 @@ import { AimAnalysis, BlindEvaluation } from '../aiming/aiming';
 import { PositionZoneWorld } from '../drills/drills';
 import { buildTable3D, BuiltTable3D } from './TableBuilder';
 import { buildCue3D, BuiltCue3D } from './CueBuilder';
+import { computeCuePoseWithClearance } from './cueClearance';
 import { createBallTexture, createContactShadowTexture } from './textures';
 
 export interface SceneRenderState {
@@ -69,6 +69,7 @@ export class SceneManager {
   private cueGroup: THREE.Group;
   private cue3D: BuiltCue3D | null = null;
   private currentShaftType: ShaftType = 'wood';
+  private effectiveCueElevationRad = 0;
 
   // Aiming & Training Overlays
   private overlayGroup: THREE.Group;
@@ -495,28 +496,26 @@ export class SceneManager {
     }
     if (cueBall && state.cueVisible && !state.editMode) {
       this.cueGroup.visible = true;
-      const dx = Math.cos(state.aimAngle);
-      const dz = Math.sin(state.aimAngle);
-      const rx = -dz;
-      const rz = dx;
+      const pose = computeCuePoseWithClearance({
+        cueBall,
+        aimAngle: state.aimAngle,
+        tipX: state.tipX,
+        tipY: state.tipY,
+        baseElevationDeg: state.elevationDeg,
+        cuePullback: state.cuePullback,
+        table: this.tableGeometry,
+        balls: state.balls,
+      });
+      this.effectiveCueElevationRad = pose.effectiveElevationRad;
 
-      const tipOffsetR = state.tipX * MAX_TIP_OFFSET_RATIO * BALL_RADIUS;
-      const tipOffsetY = state.tipY * MAX_TIP_OFFSET_RATIO * BALL_RADIUS;
-      const standOff = BALL_RADIUS + 0.018 + state.cuePullback;
-      const elevRad = (state.elevationDeg * Math.PI) / 180;
-
-      // Tip position just behind cue ball shifted by tipX/tipY
-      const tipPosX = cueBall.x - dx * standOff + rx * tipOffsetR;
-      const tipPosZ = cueBall.z - dz * standOff + rz * tipOffsetR;
-      const tipPosY = BALL_RADIUS + tipOffsetY + Math.sin(elevRad) * standOff;
-
-      this.cueGroup.position.set(tipPosX, tipPosY, tipPosZ);
+      this.cueGroup.position.set(pose.tipPosX, pose.tipPosY, pose.tipPosZ);
       this.cueGroup.rotation.order = 'YXZ';
       this.cueGroup.rotation.y = -state.aimAngle;
-      // Tilt butt upward by elevationDeg (local cue extends along -X, so negative Z rotation raises -X!)
-      this.cueGroup.rotation.z = -elevRad;
+      // Tilt butt upward by effectiveElevationRad (local cue extends along -X, so negative Z rotation raises -X!)
+      this.cueGroup.rotation.z = -pose.effectiveElevationRad;
     } else {
       this.cueGroup.visible = false;
+      this.effectiveCueElevationRad = (state.elevationDeg * Math.PI) / 180;
     }
 
     // 3. Highlight active target pocket ring & hide overhead fixture in Top-Down view
@@ -907,7 +906,9 @@ export class SceneManager {
         targetFov = Math.max(45, state.profile.fovDeg + 5);
       } else {
         const eyeDist = state.profile.eyeDistanceBehindCueBallCm / 100;
-        const eyeH = BALL_RADIUS + state.profile.eyeHeightAboveCueCm / 100;
+        const cueLiftAtEye =
+          Math.sin(this.effectiveCueElevationRad) * Math.min(eyeDist, 0.52);
+        const eyeH = BALL_RADIUS + cueLiftAtEye + state.profile.eyeHeightAboveCueCm / 100;
         const latOffset = state.profile.eyeLateralOffsetMm / 1000;
 
         targetPos.set(

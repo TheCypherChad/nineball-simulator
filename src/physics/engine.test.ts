@@ -18,6 +18,12 @@ import {
   instantiateNormalizedBalls,
   transformCourseForCorner,
 } from '../drills/drills';
+import {
+  computeCuePoseWithClearance,
+  CUE_CLEARANCE_CONSTANTS,
+  getCueObstacleHeight,
+  getCueRadiusAt,
+} from '../scene/cueClearance';
 
 describe('3D Pool Physics Engine', () => {
   const table7 = buildTableGeometry('7ft', 'standard');
@@ -446,6 +452,66 @@ describe('3D Pool Physics Engine', () => {
           );
           expect(sim.events.pocketedIds).toContain(1);
           expect(sim.events.cueScratched).toBe(false);
+        }
+      }
+    }
+  });
+
+  it('never clips the 58" cue stick into cushions, rails, castings, cloth, or blocking balls across 360° and all cue positions', () => {
+    const tables = [
+      buildTableGeometry('7ft', 'brunswick'),
+      buildTableGeometry('9ft', 'tight'),
+    ];
+
+    for (const table of tables) {
+      const testPositions: Array<{ name: string; x: number; z: number; extraBalls?: Array<[number, number]> }> = [
+        { name: 'center', x: 0, z: 0 },
+        { name: 'near-foot-rail', x: table.halfL - BALL_RADIUS * 2.1, z: 0.1 },
+        { name: 'near-long-rail', x: 0.15, z: table.halfW - BALL_RADIUS * 2.1 },
+        { name: 'frozen-to-rail', x: table.halfL - BALL_RADIUS - 0.002, z: -0.18 },
+        { name: 'near-corner', x: table.halfL - BALL_RADIUS * 2.3, z: -table.halfW + BALL_RADIUS * 2.3 },
+        { name: 'blocking-ball-behind', x: 0, z: 0, extraBalls: [[-0.14, 0]] },
+      ];
+
+      for (const pos of testPositions) {
+        const cueBall = createBall(0, pos.x, pos.z);
+        const balls = [
+          cueBall,
+          ...(pos.extraBalls ?? []).map(([bx, bz], idx) => createBall(idx + 1, bx, bz)),
+        ];
+
+        for (let deg = 0; deg < 360; deg += 15) {
+          const aimAngle = (deg * Math.PI) / 180;
+          const dx = Math.cos(aimAngle);
+          const dz = Math.sin(aimAngle);
+
+          for (const tipY of [-0.5, 0, 0.5]) {
+            for (const cuePullback of [0, 0.22]) {
+              const pose = computeCuePoseWithClearance({
+                cueBall,
+                aimAngle,
+                tipX: 0,
+                tipY,
+                baseElevationDeg: 0,
+                cuePullback,
+                table,
+                balls,
+              });
+
+              const cosE = Math.cos(pose.effectiveElevationRad);
+              const sinE = Math.sin(pose.effectiveElevationRad);
+
+              // Verify EVERY 2 cm point along the entire 1.48 m cue clears all obstacles!
+              for (let u = 0; u <= CUE_CLEARANCE_CONSTANTS.cueLength; u += 0.02) {
+                const px = pose.tipPosX - dx * u * cosE;
+                const pz = pose.tipPosZ - dz * u * cosE;
+                const rCue = getCueRadiusAt(u);
+                const bottomY = pose.tipPosY + u * sinE - rCue * cosE;
+                const obsY = getCueObstacleHeight(px, pz, rCue, table, balls);
+                expect(bottomY).toBeGreaterThanOrEqual(obsY);
+              }
+            }
+          }
         }
       }
     }

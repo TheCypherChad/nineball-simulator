@@ -90,6 +90,7 @@ import { FineAimWheel } from './components/FineAimWheel';
 import { CueBallPad } from './components/CueBallPad';
 import { ControlDrawer } from './components/ControlDrawer';
 import { PullStrokeControl } from './components/PullStrokeControl';
+import { FerruleAimDiagram } from './components/FerruleAimDiagram';
 
 interface SavedReplay {
   initialBalls: BallState[];
@@ -1793,6 +1794,14 @@ export function App() {
               {activeAimSys !== 'ghost' && activeEdgeInfo && (
                 <>
                   <span className="text-slate-600">·</span>
+                  <FerruleAimDiagram
+                    svb={activeEdgeInfo}
+                    cutDirection={aimAnalysis.fraction.cutDirection}
+                    cutAngleDeg={aimAnalysis.fraction.cutAngleDeg}
+                    ballColor={
+                      BALL_COLORS[aimAnalysis.targetBall.id]?.color ?? '#facc15'
+                    }
+                  />
                   <span
                     className={`px-2 py-0.5 rounded-full border text-[11px] font-extrabold tracking-tight ${
                       activeEdgeInfo.targetZone === 'cueball'
@@ -1904,98 +1913,6 @@ export function App() {
                 </div>
               )}
             </div>
-          </div>
-        )}
-
-        {/* STAGE QUIZ CARD (Recognize the angle before shooting — Left/Center/Right!) */}
-        {trainingMode === 'quiz' && aimAnalysis && !editMode && (
-          <div className="flex justify-center">
-            {quizGuess === null ? (
-              <div className="pointer-events-auto px-3.5 py-2.5 rounded-2xl bg-slate-950/90 border border-violet-400/45 backdrop-blur-xl shadow-2xl max-w-[94vw] sm:max-w-xl space-y-2">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="text-xs font-bold text-white">
-                    Stage Quiz: Ferrule → Object Ball?
-                  </div>
-                  {quizStats.total > 0 && (
-                    <span className="text-[11px] font-mono text-violet-300 shrink-0">
-                      {quizStats.correct}/{quizStats.total} correct
-                      {quizStats.streak >= 2 ? ` · 🔥${quizStats.streak}` : ''}
-                    </span>
-                  )}
-                </div>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {SVB_STAGE_META.map((m) => {
-                    const dirLabels = getStageLabelsForDirection(
-                      m.stage,
-                      aimAnalysis.fraction.cutDirection
-                    );
-                    return (
-                      <button
-                        key={m.stage}
-                        type="button"
-                        onClick={() => handleQuizAnswer(m.stage)}
-                        className={`px-2 py-1.5 rounded-xl border text-left transition ${
-                          m.targetZone === 'contact'
-                            ? 'bg-cyan-500/10 hover:bg-cyan-500/25 border-cyan-400/40'
-                            : m.targetZone === 'cueball'
-                              ? 'bg-pink-500/10 hover:bg-pink-500/25 border-pink-400/40'
-                              : 'bg-orange-500/10 hover:bg-orange-500/25 border-orange-400/40'
-                        }`}
-                      >
-                        <div className="text-[11px] font-extrabold text-white leading-tight">
-                          {dirLabels.compactLabel}
-                        </div>
-                        <div className="flex items-center justify-between gap-1 mt-0.5">
-                          <span
-                            className={`text-[9px] font-bold ${
-                              m.targetZone === 'contact'
-                                ? 'text-cyan-300'
-                                : m.targetZone === 'cueball'
-                                  ? 'text-pink-300'
-                                  : 'text-orange-300'
-                            }`}
-                          >
-                            Stage {m.stage}
-                          </span>
-                          <span className="text-[9px] text-slate-400 font-mono">
-                            {m.angleRangeLabel}
-                          </span>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : (
-              <div
-                className={`pointer-events-auto flex flex-wrap items-center justify-center gap-2 px-3.5 py-2 rounded-2xl border backdrop-blur-xl shadow-2xl max-w-[94vw] ${
-                  quizGuess === aimAnalysis.svb.stage
-                    ? 'bg-emerald-950/90 border-emerald-400/60 text-emerald-100'
-                    : 'bg-amber-950/90 border-amber-400/60 text-amber-100'
-                }`}
-              >
-                <span className="text-xs font-extrabold">
-                  {quizGuess === aimAnalysis.svb.stage
-                    ? `✓ Correct! ${aimAnalysis.svb.compactCue}`
-                    : `✗ Picked: ${
-                        getStageLabelsForDirection(
-                          quizGuess,
-                          aimAnalysis.fraction.cutDirection
-                        ).compactLabel
-                      } → Correct: ${aimAnalysis.svb.compactCue}`}
-                </span>
-                <span className="text-[11px] opacity-80 font-mono">
-                  ({aimAnalysis.fraction.cutAngleDeg.toFixed(1)}°)
-                </span>
-                <button
-                  type="button"
-                  onClick={handleNextQuizShot}
-                  className="px-2.5 py-1 rounded-full bg-violet-400 hover:bg-violet-300 text-slate-950 text-[11px] font-extrabold transition"
-                >
-                  Next Question →
-                </button>
-              </div>
-            )}
           </div>
         )}
 
@@ -2223,7 +2140,13 @@ export function App() {
         (cameraMode === 'standing' ||
           cameraMode === 'contact' ||
           cameraMode === 'queue') && (
-          <div className="absolute left-2.5 sm:left-4 bottom-28 sm:bottom-24 z-20 flex flex-col gap-1.5">
+          <div
+            className={`absolute left-2.5 sm:left-4 z-20 flex flex-col gap-1.5 transition-all ${
+              trainingMode === 'quiz' && quizGuess === null
+                ? 'bottom-48 sm:bottom-36'
+                : 'bottom-28 sm:bottom-24'
+            }`}
+          >
             {cameraMode === 'queue' ? (
               <>
                 <button
@@ -2262,7 +2185,13 @@ export function App() {
 
       {/* TACTILE PULL-BACK STROKE CONTROL (Right Edge, Smartphone & Desktop) */}
       {!editMode && !cuePadOpen && (
-        <div className="absolute right-2.5 sm:right-4 bottom-28 sm:bottom-24 z-20">
+        <div
+          className={`absolute right-2.5 sm:right-4 z-20 transition-all ${
+            trainingMode === 'quiz' && quizGuess === null
+              ? 'bottom-48 sm:bottom-36'
+              : 'bottom-28 sm:bottom-24'
+          }`}
+        >
           <PullStrokeControl
             disabled={isSimulating || editMode}
             onPullChange={(ratio) => {
@@ -2297,8 +2226,103 @@ export function App() {
 
       {/* BOTTOM CONTROL DOCK */}
       <div className="pointer-events-none absolute bottom-0 left-0 right-0 z-20 p-2.5 sm:p-4 flex flex-col items-center gap-2">
-        {(activeTip || aimAnalysis) && !blindEval && !isSimulating && (
-          <div className="hidden md:block px-3 py-1 rounded-full bg-slate-950/70 border border-slate-800/70 text-[11px] text-slate-300 backdrop-blur-sm max-w-[92vw] truncate">
+        {/* STAGE QUIZ STRIP (Docked at bottom — 100% clear view of the entire 3D table & pockets!) */}
+        {trainingMode === 'quiz' && aimAnalysis && !editMode && !isSimulating && (
+          <div className="pointer-events-auto w-full max-w-4xl">
+            {quizGuess === null ? (
+              <div className="px-3 py-2 rounded-2xl bg-slate-950/90 border border-violet-400/45 backdrop-blur-xl shadow-2xl space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="font-bold text-violet-200">
+                    Stage Quiz · Pick Ferrule → Object Ball
+                  </span>
+                  {quizStats.total > 0 && (
+                    <span className="font-mono text-violet-300 shrink-0">
+                      {quizStats.correct}/{quizStats.total} correct
+                      {quizStats.streak >= 2 ? ` · 🔥${quizStats.streak}` : ''}
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+                  {SVB_STAGE_META.map((m) => {
+                    const dirLabels = getStageLabelsForDirection(
+                      m.stage,
+                      aimAnalysis.fraction.cutDirection
+                    );
+                    return (
+                      <button
+                        key={m.stage}
+                        type="button"
+                        onClick={() => handleQuizAnswer(m.stage)}
+                        className={`px-2 py-1.5 rounded-xl border text-left transition ${
+                          m.targetZone === 'contact'
+                            ? 'bg-cyan-500/10 hover:bg-cyan-500/25 border-cyan-400/40'
+                            : m.targetZone === 'cueball'
+                              ? 'bg-pink-500/10 hover:bg-pink-500/25 border-pink-400/40'
+                              : 'bg-orange-500/10 hover:bg-orange-500/25 border-orange-400/40'
+                        }`}
+                      >
+                        <div className="text-[10px] sm:text-[11px] font-extrabold text-white leading-tight truncate">
+                          {dirLabels.compactLabel}
+                        </div>
+                        <div className="flex items-center justify-between gap-1 mt-0.5">
+                          <span
+                            className={`text-[9px] font-bold ${
+                              m.targetZone === 'contact'
+                                ? 'text-cyan-300'
+                                : m.targetZone === 'cueball'
+                                  ? 'text-pink-300'
+                                  : 'text-orange-300'
+                            }`}
+                          >
+                            S{m.stage}
+                          </span>
+                          <span className="text-[9px] text-slate-400 font-mono">
+                            {m.angleRangeLabel}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <div
+                className={`flex flex-wrap items-center justify-center gap-2 px-3.5 py-1.5 rounded-full border backdrop-blur-xl shadow-2xl ${
+                  quizGuess === aimAnalysis.svb.stage
+                    ? 'bg-emerald-950/90 border-emerald-400/60 text-emerald-100'
+                    : 'bg-amber-950/90 border-amber-400/60 text-amber-100'
+                }`}
+              >
+                <span className="text-xs font-extrabold">
+                  {quizGuess === aimAnalysis.svb.stage
+                    ? `✓ Correct! ${aimAnalysis.svb.compactCue}`
+                    : `✗ Picked: ${
+                        getStageLabelsForDirection(
+                          quizGuess,
+                          aimAnalysis.fraction.cutDirection
+                        ).compactLabel
+                      } → Correct: ${aimAnalysis.svb.compactCue}`}
+                </span>
+                <span className="text-[11px] opacity-80 font-mono">
+                  ({aimAnalysis.fraction.cutAngleDeg.toFixed(1)}°)
+                </span>
+                <button
+                  type="button"
+                  onClick={handleNextQuizShot}
+                  className="px-2.5 py-1 rounded-full bg-violet-400 hover:bg-violet-300 text-slate-950 text-[11px] font-extrabold transition"
+                >
+                  Next Question →
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {(activeTip || aimAnalysis) &&
+          !blindEval &&
+          !isSimulating &&
+          trainingMode !== 'quiz' && (
+            <div className="hidden md:block px-3 py-1 rounded-full bg-slate-950/70 border border-slate-800/70 text-[11px] text-slate-300 backdrop-blur-sm max-w-[92vw] truncate">
             {activeAimSys !== 'ghost' && activeEdgeInfo
               ? activeEdgeInfo.detail
               : activeTip}{' '}

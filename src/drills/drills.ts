@@ -82,7 +82,7 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
   },
   {
     id: 'svb-video-arc',
-    name: 'SVB 6-Stage Course: Balls 1→6 in Order (0°–52°)',
+    name: 'Shaft Aiming 6-Stage Course: Balls 1→6 in Order (0°–52°)',
     category: 'Cut',
     difficulty: 'Medium',
     description:
@@ -160,7 +160,7 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
   },
   {
     id: 'svb-stage-1-low',
-    name: 'SVB Low Angle (< 10°) – Contact Point',
+    name: 'Shaft Aiming Low Angle (< 10°) – Contact Point',
     category: 'Basics',
     difficulty: 'Easy',
     description:
@@ -177,11 +177,11 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
   },
   {
     id: 'svb-stage-2-medium',
-    name: 'SVB Medium Angle (~29°) – Center → Outer Edge',
+    name: 'Shaft Aiming Medium Angle (~29°) – Center → Outer Edge',
     category: 'Cut',
     difficulty: 'Easy',
     description:
-      'The core SVB anchor: center of shaft aimed straight through the cue ball onto the right outer edge of the 1-ball.',
+      'The core Shaft Aiming anchor: center of shaft aimed straight through the cue ball onto the right outer edge of the 1-ball.',
     tip: 'Medium cut (~29°): Center of shaft straight at the right outer edge!',
     targetPocketId: 'TR',
     targetBallId: 1,
@@ -194,7 +194,7 @@ export const BUILTIN_DRILLS: DrillDefinition[] = [
   },
   {
     id: 'svb-stage-3-steep',
-    name: 'SVB Steep Angle (~37°) – Left Edge → Right Edge',
+    name: 'Shaft Aiming Steep Angle (~37°) – Left Edge → Right Edge',
     category: 'Cut',
     difficulty: 'Medium',
     description:

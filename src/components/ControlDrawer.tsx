@@ -612,7 +612,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                 <div className="grid grid-cols-3 gap-1.5">
                   {(
                     [
-                      { id: 'svb', label: 'SVB (6 Stages)', sub: '0°–52° gapless' },
+                      { id: 'svb', label: 'Shaft Aiming', sub: '6 stages · 0°–52°' },
                       { id: 'ghost', label: 'Ghost Ball', sub: 'Classic' },
                       { id: 'both', label: 'Both', sub: 'Compare' },
                     ] as { id: AimingSystem; label: string; sub: string }[]

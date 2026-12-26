@@ -207,7 +207,7 @@ export const SvbAngleChart: React.FC<SvbAngleChartProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-sm sm:text-base font-extrabold text-white tracking-tight">
-              SVB 6-Stage Aiming Map{' '}
+              Shaft Aiming · 6-Stage Map{' '}
               <span className="text-xs font-semibold text-slate-400">
                 (13.0 mm Ferrule · 0°–55°)
               </span>
@@ -231,7 +231,7 @@ export const SvbAngleChart: React.FC<SvbAngleChartProps> = ({
               type="button"
               onClick={onClose}
               className="p-1.5 rounded-full bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-white transition"
-              title="Close SVB Map (Key M or Esc)"
+              title="Close Shaft Map (Key M or Esc)"
             >
               <X className="w-4 h-4" />
             </button>
@@ -244,7 +244,7 @@ export const SvbAngleChart: React.FC<SvbAngleChartProps> = ({
             viewBox="0 0 520 228"
             className="w-full h-auto max-h-[250px] select-none"
             role="img"
-            aria-label="SVB 0 to 55 degree cut angle fan"
+            aria-label="Shaft Aiming 0 to 55 degree cut angle fan"
           >
             {/* Pocket at top center */}
             <circle cx={ox} cy={18} r={11} fill="#020617" stroke="#334155" strokeWidth="2" />

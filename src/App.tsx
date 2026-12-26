@@ -797,7 +797,7 @@ export function App() {
                     showToast(
                       isFocus
                         ? `10-Shot Focus Stage ${seq.focusStage} complete! Generating 10 fresh layouts...`
-                        : 'SVB 6-Stage Course 6/6 complete! Resetting to Ball 1.'
+                        : 'Shaft Aiming 6-Stage Course 6/6 complete! Resetting to Ball 1.'
                     );
                     clearSequenceTimer();
                     sequenceTimerRef.current = window.setTimeout(() => {
@@ -1307,7 +1307,7 @@ export function App() {
         setSequenceCompleted([]);
         loadSequenceStep(drill.sequenceSteps, 0, tableGeometry, trainingMode);
         showToast(
-          'SVB 6-Stage Course started: 1 ball at a time (1→6), cue ball resets automatically!'
+          'Shaft Aiming 6-Stage Course started: 1 ball at a time (1→6), cue ball resets automatically!'
         );
         return;
       }
@@ -1701,7 +1701,7 @@ export function App() {
                         { id: 'learn', label: 'Learn', hint: 'Full visual guides', dot: 'bg-sky-400' },
                         { id: 'guided', label: 'Guided', hint: 'HUD only, aim yourself', dot: 'bg-orange-400' },
                         { id: 'blind', label: 'Blind', hint: 'No guides until Check', dot: 'bg-amber-400' },
-                        { id: 'quiz', label: 'Quiz', hint: 'Guess the SVB stage', dot: 'bg-violet-400' },
+                        { id: 'quiz', label: 'Quiz', hint: 'Guess the Shaft Aiming stage', dot: 'bg-violet-400' },
                         { id: 'free', label: 'Free', hint: 'Clean table, no HUD', dot: 'bg-sky-300' },
                       ] as const
                     ).map(({ id, label, hint, dot }) => (
@@ -1807,10 +1807,10 @@ export function App() {
                   ? 'bg-cyan-400 border-cyan-300 text-slate-950'
                   : 'bg-cyan-500/15 hover:bg-cyan-500/30 border-cyan-400/40 text-cyan-200'
               }`}
-              title="Open visual SVB 6-Stage Angle Map & Cheat Sheet (Key M)"
+              title="Open visual Shaft Aiming 6-Stage Map (Key M)"
             >
               <Compass className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">SVB Map</span>
+              <span className="hidden sm:inline">Shaft Map</span>
             </button>
 
             <button
@@ -1983,7 +1983,7 @@ export function App() {
                     )}
                     {(
                       [
-                        { id: 'svb', label: 'SVB' },
+                        { id: 'svb', label: 'Shaft' },
                         { id: 'ghost', label: 'Ghost' },
                         { id: 'both', label: 'Both' },
                       ] as { id: AimingSystem; label: string }[]
@@ -2208,7 +2208,7 @@ export function App() {
                   {activeAimSys === 'svb'
                     ? '(Cyan = Contact Point, Orange/Pink = Edge, Red/Green = Your Aim)'
                     : activeAimSys === 'both'
-                      ? '(Cyan = Ghost + Contact, Orange/Pink = SVB, Red/Green = Your Aim)'
+                      ? '(Cyan = Ghost + Contact Point, Orange/Pink = Shaft, Red/Green = Your Aim)'
                       : '(Cyan = Ghost Ball, Red/Green = Your Aim)'}
                 </span>
               </div>

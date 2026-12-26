@@ -1922,31 +1922,45 @@ export function App() {
                 />
               )}
 
-              {/* Right Column: Top row (Angle + Stage + Overlay Dropdown + Align) & Bottom row (Target Cue) */}
+              {/* Right Column: Top row (Angle+Stage Badge + Overlay Dropdown + Align Icon) & Bottom row (Target Cue) */}
               <div className="flex-1 min-w-0 flex flex-col justify-between gap-1.5">
                 <div className="flex items-center justify-between gap-1.5">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <span className="font-mono font-extrabold text-white text-sm leading-none">
+                  {/* Unified Angle + Stage Combo Badge */}
+                  <div
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border leading-none shrink-0 ${
+                      activeAimSys !== 'ghost' && activeEdgeInfo
+                        ? activeEdgeInfo.targetZone === 'cueball'
+                          ? 'bg-pink-500/15 border-pink-400/50 text-pink-100'
+                          : activeEdgeInfo.targetZone === 'contact'
+                            ? 'bg-cyan-500/15 border-cyan-400/50 text-cyan-100'
+                            : 'bg-orange-500/15 border-orange-400/50 text-orange-100'
+                        : 'bg-sky-500/15 border-sky-400/45 text-sky-100'
+                    }`}
+                  >
+                    <span className="font-mono font-extrabold text-white text-xs">
                       {aimAnalysis.fraction.cutAngleDeg.toFixed(1)}°
                     </span>
                     {activeAimSys !== 'ghost' && activeEdgeInfo && (
-                      <span
-                        className={`text-xs font-extrabold leading-none ${
-                          activeEdgeInfo.targetZone === 'cueball'
-                            ? 'text-pink-300'
-                            : activeEdgeInfo.targetZone === 'contact'
-                              ? 'text-cyan-300'
-                              : 'text-orange-300'
-                        }`}
-                      >
-                        · S{activeEdgeInfo.stage}
-                      </span>
+                      <>
+                        <span className="w-px h-3 bg-white/20" />
+                        <span
+                          className={`text-xs font-extrabold ${
+                            activeEdgeInfo.targetZone === 'cueball'
+                              ? 'text-pink-300'
+                              : activeEdgeInfo.targetZone === 'contact'
+                                ? 'text-cyan-300'
+                                : 'text-orange-300'
+                          }`}
+                        >
+                          S{activeEdgeInfo.stage}
+                        </span>
+                      </>
                     )}
                   </div>
 
                   {(trainingMode === 'learn' ||
                     (trainingMode === 'quiz' && quizGuess !== null)) && (
-                    <div className="flex items-center gap-1 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0">
                       {/* Mobile Overlay Dropdown (Off / Shaft / Ghost / Both) */}
                       <div className="relative">
                         <button
@@ -1955,7 +1969,7 @@ export function App() {
                             setOverlayMenuOpen((v) => !v);
                             setModeMenuOpen(false);
                           }}
-                          className={`flex items-center gap-1 px-2 py-1 rounded-full border text-xs font-bold leading-none transition ${
+                          className={`h-7 flex items-center gap-1 px-2.5 rounded-full border text-xs font-bold leading-none transition ${
                             !showGhostBall
                               ? 'bg-slate-800 border-slate-600 text-slate-200'
                               : activeAimSys === 'ghost'
@@ -2035,13 +2049,15 @@ export function App() {
                         )}
                       </div>
 
+                      {/* Align Icon-Only Button */}
                       <button
                         type="button"
                         onClick={() => handleSnapToGhost(true)}
-                        className="px-2.5 py-1 rounded-full bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/45 text-sky-200 text-xs font-bold leading-none"
-                        title="Snap exactly to the true pocket line (incl. Throw & Squirt)"
+                        className="w-7 h-7 rounded-full bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/50 text-sky-200 flex items-center justify-center transition"
+                        title="Align to true pocket line (incl. Throw & Squirt)"
+                        aria-label="Align to pocket line"
                       >
-                        Align
+                        <Crosshair className="w-4 h-4" />
                       </button>
                     </div>
                   )}
@@ -2074,13 +2090,41 @@ export function App() {
               className="pointer-events-auto hidden sm:flex flex-wrap items-center justify-center gap-x-2 gap-y-1.5 px-3 py-1.5 rounded-full bg-slate-950/85 border border-slate-700/75 backdrop-blur-md shadow-xl text-xs max-w-full"
               title={activeEdgeInfo?.detail || activeTip}
             >
-              <span className="font-mono font-extrabold text-slate-100">
-                {aimAnalysis.fraction.cutAngleDeg.toFixed(1)}°
+              {/* Unified Angle + Stage Combo Badge */}
+              <span
+                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border leading-none ${
+                  activeAimSys !== 'ghost' && activeEdgeInfo
+                    ? activeEdgeInfo.targetZone === 'cueball'
+                      ? 'bg-pink-500/15 border-pink-400/50'
+                      : activeEdgeInfo.targetZone === 'contact'
+                        ? 'bg-cyan-500/15 border-cyan-400/50'
+                        : 'bg-orange-500/15 border-orange-400/50'
+                    : 'bg-sky-500/15 border-sky-400/45'
+                }`}
+              >
+                <span className="font-mono font-extrabold text-slate-100">
+                  {aimAnalysis.fraction.cutAngleDeg.toFixed(1)}°
+                </span>
+                {activeAimSys !== 'ghost' && activeEdgeInfo && (
+                  <>
+                    <span className="w-px h-2.5 bg-white/20" />
+                    <span
+                      className={`text-[11px] font-extrabold ${
+                        activeEdgeInfo.targetZone === 'cueball'
+                          ? 'text-pink-300'
+                          : activeEdgeInfo.targetZone === 'contact'
+                            ? 'text-cyan-300'
+                            : 'text-orange-300'
+                      }`}
+                    >
+                      S{activeEdgeInfo.stage}
+                    </span>
+                  </>
+                )}
               </span>
 
               {activeAimSys !== 'ghost' && activeEdgeInfo && (
                 <>
-                  <span className="text-slate-600">·</span>
                   <FerruleAimDiagram
                     svb={activeEdgeInfo}
                     cutDirection={aimAnalysis.fraction.cutDirection}
@@ -2207,10 +2251,11 @@ export function App() {
                   <button
                     type="button"
                     onClick={() => handleSnapToGhost(true)}
-                    className="px-2 py-0.5 rounded-full bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/40 text-sky-200 text-[10px] font-semibold"
-                    title="Snap exactly to the true pocket line (incl. Throw & Squirt)"
+                    className="w-6 h-6 rounded-full bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/45 text-sky-200 flex items-center justify-center transition"
+                    title="Align to true pocket line (incl. Throw & Squirt)"
+                    aria-label="Align to pocket line"
                   >
-                    Align
+                    <Crosshair className="w-3.5 h-3.5" />
                   </button>
                 </div>
               )}

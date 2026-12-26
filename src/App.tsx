@@ -5,6 +5,7 @@ import {
   Crosshair,
   FlipHorizontal2,
   Menu,
+  MoreHorizontal,
   Move,
   MoveHorizontal,
   Play,
@@ -133,6 +134,7 @@ export function App() {
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const [mobileFineAimOpen, setMobileFineAimOpen] = useState(false);
   const [mobileSpeedOpen, setMobileSpeedOpen] = useState(false);
+  const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
   const [angleLabOpen, setAngleLabOpen] = useState(false);
   const [angleLabDeg, setAngleLabDeg] = useState(28);
   const [angleLabCorner, setAngleLabCorner] = useState<CornerPocketId>('TR');
@@ -981,6 +983,7 @@ export function App() {
       setCuePadOpen(false);
       setMobileFineAimOpen(false);
       setMobileSpeedOpen(false);
+      setMobileToolsOpen(false);
       setLastShotEvents(null);
       setIsSimulating(true);
       setIsReplaying(false);
@@ -2385,6 +2388,59 @@ export function App() {
 
         {!(trainingMode === 'quiz' && quizGuess === null && !editMode && !isSimulating) && (
           <>
+            {/* Mobile (<sm): Expandable Tools Tray (Zoom, Place, 0.25× Replay) */}
+            {mobileToolsOpen && (
+              <div className="pointer-events-auto sm:hidden flex items-center justify-center gap-2 px-3 py-2 rounded-2xl bg-slate-950/95 border border-slate-700/80 backdrop-blur-xl shadow-2xl">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAimZoom((v) => !v);
+                    setMobileToolsOpen(false);
+                  }}
+                  className={`h-11 px-3.5 rounded-full border text-xs font-bold flex items-center gap-1.5 transition ${
+                    aimZoom
+                      ? 'bg-sky-400 border-sky-300 text-slate-950'
+                      : 'bg-slate-900 border-slate-700 text-slate-100'
+                  }`}
+                >
+                  <ZoomIn className="w-4 h-4" />
+                  <span>Zoom</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !editMode;
+                    setEditMode(next);
+                    if (next) setCameraMode('topdown');
+                    setMobileToolsOpen(false);
+                  }}
+                  className={`h-11 px-3.5 rounded-full border text-xs font-bold flex items-center gap-1.5 transition ${
+                    editMode
+                      ? 'bg-amber-400 border-amber-300 text-slate-950'
+                      : 'bg-slate-900 border-slate-700 text-slate-100'
+                  }`}
+                >
+                  <Move className="w-4 h-4" />
+                  <span>Place</span>
+                </button>
+
+                {hasReplay && !isSimulating && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileToolsOpen(false);
+                      handleSlowMoReplay();
+                    }}
+                    className="h-11 px-3.5 rounded-full bg-violet-500/25 border border-violet-400/60 text-xs font-bold text-violet-100 flex items-center gap-1.5 transition"
+                  >
+                    <Rewind className="w-4 h-4" />
+                    <span>0.25×</span>
+                  </button>
+                )}
+              </div>
+            )}
+
             {/* Mobile (<sm): Expandable Fine Aim or Speed Slider tray right above the single-row dock */}
             {mobileFineAimOpen && (
               <div className="pointer-events-auto sm:hidden flex justify-center w-full">
@@ -2400,7 +2456,7 @@ export function App() {
             )}
 
             {mobileSpeedOpen && (
-              <div className="pointer-events-auto sm:hidden flex items-center gap-3 px-3.5 py-2 rounded-full bg-slate-950/95 border border-sky-400/50 backdrop-blur-xl shadow-2xl w-full max-w-xs">
+              <div className="pointer-events-auto sm:hidden flex items-center gap-3 px-4 py-2.5 rounded-full bg-slate-950/95 border border-sky-400/50 backdrop-blur-xl shadow-2xl w-full max-w-xs">
                 <div className="flex flex-col leading-none shrink-0">
                   <span className="text-[9px] uppercase tracking-wider text-slate-400">
                     {speedLabel}
@@ -2422,21 +2478,42 @@ export function App() {
               </div>
             )}
 
-            <div className="pointer-events-auto w-full max-w-5xl flex items-center justify-between gap-1 sm:gap-2">
-              {/* Left: Zoom, Place Balls, Reset, 0.25x Replay */}
-              <div className="flex items-center gap-1 sm:gap-1.5">
+            <div className="pointer-events-auto w-full max-w-5xl flex items-center justify-between gap-1.5 sm:gap-2">
+              {/* Left: Mobile (44px Tools + 44px Reset) / Desktop (Zoom, Place, Reset, 0.25x Replay) */}
+              <div className="flex items-center gap-2 sm:gap-1.5">
+                {/* Mobile (<sm): More Tools button (Zoom / Place / 0.25×) */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileToolsOpen((v) => !v);
+                    setMobileFineAimOpen(false);
+                    setMobileSpeedOpen(false);
+                    setCuePadOpen(false);
+                  }}
+                  className={`sm:hidden w-11 h-11 rounded-full border backdrop-blur-md flex items-center justify-center shadow-lg transition ${
+                    mobileToolsOpen || aimZoom || editMode
+                      ? 'bg-sky-400 border-sky-300 text-slate-950'
+                      : 'bg-slate-950/85 border-slate-700/75 text-slate-100'
+                  }`}
+                  title="Tools: Zoom, Place Balls, Slow-Mo Replay"
+                  aria-label="Tools"
+                >
+                  <MoreHorizontal className="w-5 h-5" />
+                </button>
+
+                {/* Desktop (sm+): Inline Zoom & Place */}
                 <button
                   type="button"
                   onClick={() => setAimZoom((v) => !v)}
-                  className={`p-1.5 sm:px-3 sm:py-2 rounded-full border backdrop-blur-md text-xs font-semibold flex items-center gap-1.5 shadow-lg transition ${
+                  className={`hidden sm:flex px-3 py-2 rounded-full border backdrop-blur-md text-xs font-semibold items-center gap-1.5 shadow-lg transition ${
                     aimZoom
                       ? 'bg-sky-400 border-sky-300 text-slate-950'
                       : 'bg-slate-950/80 border-slate-700/70 text-slate-200 hover:bg-slate-900'
                   }`}
                   title="Toggle ferrule-to-object-ball optical zoom (Key Z)"
                 >
-                  <ZoomIn className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                  <span className="hidden sm:inline">Zoom</span>
+                  <ZoomIn className="w-4 h-4" />
+                  <span>Zoom</span>
                 </button>
 
                 <button
@@ -2446,24 +2523,25 @@ export function App() {
                     setEditMode(next);
                     if (next) setCameraMode('topdown');
                   }}
-                  className={`p-1.5 sm:px-3 sm:py-2 rounded-full border backdrop-blur-md text-xs font-semibold flex items-center gap-1.5 shadow-lg transition ${
+                  className={`hidden sm:flex px-3 py-2 rounded-full border backdrop-blur-md text-xs font-semibold items-center gap-1.5 shadow-lg transition ${
                     editMode
                       ? 'bg-amber-400 border-amber-300 text-slate-950'
                       : 'bg-slate-950/80 border-slate-700/70 text-slate-200 hover:bg-slate-900'
                   }`}
                   title="Move balls freely on the table"
                 >
-                  <Move className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                  <span className="hidden sm:inline">Place</span>
+                  <Move className="w-4 h-4" />
+                  <span>Place</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={handleResetShot}
-                  className="p-1.5 sm:px-3 sm:py-2 rounded-full bg-slate-950/80 hover:bg-slate-900 border border-slate-700/70 backdrop-blur-md text-xs font-semibold text-slate-200 flex items-center gap-1.5 shadow-lg transition"
+                  className="w-11 h-11 sm:w-auto sm:h-auto sm:px-3 sm:py-2 rounded-full bg-slate-950/85 hover:bg-slate-900 border border-slate-700/75 backdrop-blur-md text-xs font-semibold text-slate-100 flex items-center justify-center gap-1.5 shadow-lg transition"
                   title="Reset shot (Key R)"
+                  aria-label="Reset shot"
                 >
-                  <RotateCcw className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                  <RotateCcw className="w-5 h-5 sm:w-4 sm:h-4" />
                   <span className="hidden sm:inline">Reset</span>
                 </button>
 
@@ -2471,11 +2549,11 @@ export function App() {
                   <button
                     type="button"
                     onClick={handleSlowMoReplay}
-                    className="p-1.5 sm:px-3 sm:py-2 rounded-full bg-violet-500/25 hover:bg-violet-500/40 border border-violet-400/50 backdrop-blur-md text-xs font-semibold text-violet-200 flex items-center gap-1 shadow-lg transition"
+                    className="hidden sm:flex px-3 py-2 rounded-full bg-violet-500/25 hover:bg-violet-500/40 border border-violet-400/50 backdrop-blur-md text-xs font-semibold text-violet-200 items-center gap-1 shadow-lg transition"
                     title="Watch last shot in 0.25× slow motion"
                   >
-                    <Rewind className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                    <span className="hidden sm:inline">0.25×</span>
+                    <Rewind className="w-4 h-4" />
+                    <span>0.25×</span>
                   </button>
                 )}
               </div>
@@ -2492,38 +2570,41 @@ export function App() {
                 />
               </div>
 
-              {/* Right: Mobile expandable Fine/Speed toggles + Desktop inline Speed + Spin + Check + Shoot */}
-              <div className="flex items-center gap-1 sm:gap-2">
-                {/* Mobile (<sm): Fine Aim expandable toggle */}
+              {/* Right: Mobile (44px Fine, 44px Speed, 44px Spin, 48px Shoot) / Desktop (inline Speed, Spin, Shoot) */}
+              <div className="flex items-center gap-2 sm:gap-2">
+                {/* Mobile (<sm): 44px Fine Aim expandable toggle */}
                 <button
                   type="button"
                   onClick={() => {
                     setMobileFineAimOpen((v) => !v);
                     setMobileSpeedOpen(false);
+                    setMobileToolsOpen(false);
                     setCuePadOpen(false);
                   }}
-                  className={`sm:hidden p-1.5 rounded-full border backdrop-blur-md shadow-lg transition ${
+                  className={`sm:hidden w-11 h-11 rounded-full border backdrop-blur-md flex items-center justify-center shadow-lg transition ${
                     mobileFineAimOpen
                       ? 'bg-sky-400 border-sky-300 text-slate-950'
-                      : 'bg-slate-950/80 border-slate-700/70 text-slate-200'
+                      : 'bg-slate-950/85 border-slate-700/75 text-slate-100'
                   }`}
                   title="Toggle Fine Aim wheel"
+                  aria-label="Fine Aim"
                 >
-                  <MoveHorizontal className="w-3.5 h-3.5" />
+                  <MoveHorizontal className="w-5 h-5" />
                 </button>
 
-                {/* Mobile (<sm): Compact Speed pill (tap to expand slider) */}
+                {/* Mobile (<sm): 44px Speed pill (tap to expand slider) */}
                 <button
                   type="button"
                   onClick={() => {
                     setMobileSpeedOpen((v) => !v);
                     setMobileFineAimOpen(false);
+                    setMobileToolsOpen(false);
                     setCuePadOpen(false);
                   }}
-                  className={`sm:hidden px-2 py-1.5 rounded-full border backdrop-blur-md text-[11px] font-mono font-bold shadow-lg transition ${
+                  className={`sm:hidden h-11 px-3 rounded-full border backdrop-blur-md text-xs font-mono font-extrabold shadow-lg transition ${
                     mobileSpeedOpen
                       ? 'bg-sky-400 border-sky-300 text-slate-950'
-                      : 'bg-slate-950/80 border-slate-700/70 text-sky-300'
+                      : 'bg-slate-950/85 border-slate-700/75 text-sky-300'
                   }`}
                   title="Adjust shot speed"
                 >
@@ -2552,23 +2633,25 @@ export function App() {
                   />
                 </div>
 
-                {/* Mini Cue Ball Spin Trigger */}
+                {/* Mini Cue Ball Spin Trigger (44px on mobile) */}
                 <button
                   type="button"
                   onClick={() => {
                     setCuePadOpen((v) => !v);
                     setMobileFineAimOpen(false);
                     setMobileSpeedOpen(false);
+                    setMobileToolsOpen(false);
                   }}
                   title="Set cue ball tip position & spin"
-                  className={`relative w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-gradient-to-br from-[#faf8f2] to-[#c9c0ad] border-2 shadow-lg flex items-center justify-center transition ${
+                  aria-label="Cue ball spin"
+                  className={`relative w-11 h-11 sm:w-9 sm:h-9 rounded-full bg-gradient-to-br from-[#faf8f2] to-[#c9c0ad] border-2 shadow-lg flex items-center justify-center transition shrink-0 ${
                     cuePadOpen || Math.hypot(tipX, tipY) > 0.05
                       ? 'border-sky-400 scale-105'
                       : 'border-slate-600'
                   }`}
                 >
                   <span
-                    className="absolute w-2 h-2 sm:w-2.5 sm:h-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-sky-600 border border-white"
+                    className="absolute w-2.5 h-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-sky-600 border border-white"
                     style={{
                       left: `${50 + tipX * 32}%`,
                       top: `${50 - tipY * 32}%`,
@@ -2581,10 +2664,10 @@ export function App() {
                     type="button"
                     onClick={handleRevealBlind}
                     disabled={isSimulating || editMode}
-                    className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-full bg-amber-400 hover:bg-amber-300 disabled:opacity-40 text-slate-950 text-[11px] sm:text-xs font-bold flex items-center gap-1 shadow-lg transition"
+                    className="h-11 sm:h-auto px-3 py-2 rounded-full bg-amber-400 hover:bg-amber-300 disabled:opacity-40 text-slate-950 text-xs font-bold flex items-center gap-1 shadow-lg transition"
                   >
-                    <Crosshair className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                    <span>Check</span>
+                    <Crosshair className="w-4 h-4" />
+                    <span className="hidden sm:inline">Check</span>
                   </button>
                 )}
 
@@ -2594,9 +2677,9 @@ export function App() {
                   disabled={isSimulating || editMode}
                   title="Shoot (Space)"
                   aria-label="Shoot"
-                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-emerald-400 hover:bg-emerald-300 active:scale-95 disabled:opacity-40 text-slate-950 flex items-center justify-center shadow-[0_0_20px_rgba(52,211,153,0.4)] transition shrink-0"
+                  className="w-12 h-12 sm:w-10 sm:h-10 rounded-full bg-emerald-400 hover:bg-emerald-300 active:scale-95 disabled:opacity-40 text-slate-950 flex items-center justify-center shadow-[0_0_22px_rgba(52,211,153,0.45)] transition shrink-0"
                 >
-                  <Play className="w-4 h-4 sm:w-4.5 sm:h-4.5 fill-current translate-x-[1px]" />
+                  <Play className="w-5 h-5 sm:w-4.5 sm:h-4.5 fill-current translate-x-[1px]" />
                 </button>
               </div>
             </div>

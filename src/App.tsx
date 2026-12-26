@@ -1665,12 +1665,12 @@ export function App() {
           {/* Row 1 (Mobile: Mode + Quick Tools left, Menu button top-right corner!) */}
           <div className="pointer-events-auto flex items-center justify-between sm:justify-start gap-1.5 w-full sm:w-auto">
             <div className="flex items-center gap-1.5 flex-wrap">
-            {/* Mobile (<sm): compact Mode Dropdown */}
+            {/* Mobile (<sm): compact Mode Dropdown (40px thumb-friendly) */}
             <div className="relative sm:hidden">
               <button
                 type="button"
                 onClick={() => setModeMenuOpen((v) => !v)}
-                className={`flex items-center gap-1 px-2.5 py-1.5 rounded-full border backdrop-blur-md text-[11px] font-bold shadow-lg transition ${
+                className={`h-10 flex items-center gap-1.5 px-3.5 rounded-full border backdrop-blur-md text-xs font-extrabold shadow-lg transition ${
                   trainingMode === 'blind'
                     ? 'bg-amber-400 border-amber-300 text-slate-950'
                     : trainingMode === 'guided'
@@ -1694,7 +1694,7 @@ export function App() {
                           : 'Free'}
                 </span>
                 <ChevronDown
-                  className={`w-3.5 h-3.5 transition-transform ${modeMenuOpen ? 'rotate-180' : ''}`}
+                  className={`w-4 h-4 transition-transform ${modeMenuOpen ? 'rotate-180' : ''}`}
                 />
               </button>
 
@@ -1778,10 +1778,11 @@ export function App() {
                 if (trainingMode === 'quiz') handleNextQuizShot();
                 else handleGenerateRandomShot();
               }}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/45 backdrop-blur-md text-[11px] font-bold text-emerald-200 shadow-lg transition"
+              className="w-10 h-10 sm:w-auto sm:h-auto sm:px-2.5 sm:py-1.5 flex items-center justify-center gap-1 rounded-full bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/45 backdrop-blur-md text-[11px] font-bold text-emerald-200 shadow-lg transition"
               title="Generate new random shot (Key N)"
+              aria-label={trainingMode === 'quiz' ? 'Next Question' : 'Random Shot'}
             >
-              <Shuffle className="w-3.5 h-3.5" />
+              <Shuffle className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
               <span className="hidden sm:inline">
                 {trainingMode === 'quiz' ? 'Next' : 'Random'}
               </span>
@@ -1797,37 +1798,40 @@ export function App() {
                   applyAngleLab(angleLabCorner, angleLabDeg, angleLabSide);
                 }
               }}
-              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-full border backdrop-blur-md text-[11px] font-bold shadow-lg transition ${
+              className={`w-10 h-10 sm:w-auto sm:h-auto sm:px-2.5 sm:py-1.5 flex items-center justify-center gap-1 rounded-full border backdrop-blur-md text-[11px] font-bold shadow-lg transition ${
                 angleLabOpen
                   ? 'bg-orange-400 border-orange-300 text-slate-950'
                   : 'bg-orange-500/15 hover:bg-orange-500/30 border-orange-400/40 text-orange-200'
               }`}
               title="Interactive 0°–55° Cut-Angle Slider + Left/Right Mirror"
+              aria-label="Angle Lab"
             >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <SlidersHorizontal className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
               <span className="hidden sm:inline">Angle Lab</span>
             </button>
 
             <button
               type="button"
               onClick={() => setSvbMapOpen((v) => !v)}
-              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-full border backdrop-blur-md text-[11px] font-bold shadow-lg transition ${
+              className={`w-10 h-10 sm:w-auto sm:h-auto sm:px-2.5 sm:py-1.5 flex items-center justify-center gap-1 rounded-full border backdrop-blur-md text-[11px] font-bold shadow-lg transition ${
                 svbMapOpen
                   ? 'bg-cyan-400 border-cyan-300 text-slate-950'
                   : 'bg-cyan-500/15 hover:bg-cyan-500/30 border-cyan-400/40 text-cyan-200'
               }`}
               title="Open visual Shaft Aiming 6-Stage Map (Key M)"
+              aria-label="Shaft Map"
             >
-              <Compass className="w-3.5 h-3.5" />
+              <Compass className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
               <span className="hidden sm:inline">Shaft Map</span>
             </button>
 
+            {/* Desktop (sm+) Sound toggle — on mobile, audio toggle lives cleanly in Drills & Profile */}
             <button
               type="button"
               onClick={() =>
                 handleUpdateProfile({ soundEnabled: !profile.soundEnabled })
               }
-              className="p-1.5 rounded-full bg-slate-950/80 hover:bg-slate-900 border border-slate-700/70 backdrop-blur-md text-slate-300 hover:text-white shadow-lg transition"
+              className="hidden sm:flex p-1.5 rounded-full bg-slate-950/80 hover:bg-slate-900 border border-slate-700/70 backdrop-blur-md text-slate-300 hover:text-white shadow-lg transition"
               title={profile.soundEnabled ? 'Mute sound' : 'Enable sound'}
             >
               {profile.soundEnabled ? (
@@ -1838,18 +1842,19 @@ export function App() {
             </button>
             </div>
 
-            {/* Mobile (<sm): Settings / Drills Menu pinned cleanly to top-right corner */}
+            {/* Mobile (<sm): Settings / Drills Menu pinned cleanly to top-right corner (40px) */}
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className="sm:hidden flex items-center justify-center p-2 rounded-full bg-slate-950/85 hover:bg-slate-900 border border-slate-700/80 backdrop-blur-md text-white shadow-lg shrink-0"
+              className="sm:hidden w-10 h-10 flex items-center justify-center rounded-full bg-slate-950/85 hover:bg-slate-900 border border-slate-700/80 backdrop-blur-md text-white shadow-lg shrink-0"
               title="Drills & Profile Settings"
+              aria-label="Drills & Profile Settings"
             >
-              <Menu className="w-4 h-4 text-sky-400" />
+              <Menu className="w-5 h-5 text-sky-400" />
             </button>
           </div>
 
-          {/* Row 2 on Mobile (Full Width Camera Bar) / Right Side on Desktop */}
+          {/* Row 2 on Mobile (Full Width Thumb-Friendly Camera Bar) / Right Side on Desktop */}
           <div className="pointer-events-auto flex items-center gap-1.5 w-full sm:w-auto">
             <div className="flex items-center w-full sm:w-auto rounded-full bg-slate-950/80 border border-slate-700/70 backdrop-blur-md p-0.5 shadow-lg">
               {(
@@ -1869,7 +1874,7 @@ export function App() {
                     setCameraMode(id);
                   }}
                   title={`Camera: ${label} (Key ${key})`}
-                  className={`flex-1 sm:flex-none text-center whitespace-nowrap px-1.5 sm:px-2.5 py-1 rounded-full text-[11px] font-medium transition ${
+                  className={`flex-1 sm:flex-none text-center whitespace-nowrap px-1.5 sm:px-2.5 py-2 sm:py-1 rounded-full text-[11px] font-medium transition ${
                     cameraMode === id
                       ? 'bg-slate-100 text-slate-950 font-bold'
                       : 'text-slate-300 hover:text-white'
@@ -1891,11 +1896,11 @@ export function App() {
           </div>
         </div>
 
-        {/* LIVE AIMING TELEMETRY PILL (Compact 2-Part Badge + 3-Point Bar!) */}
+        {/* LIVE AIMING TELEMETRY PILL (Compact 2-Part Badge + 3-Point Bar on desktop!) */}
         {!hideTelemetry && aimAnalysis && !editMode && (
           <div className="flex justify-center">
             <div
-              className="pointer-events-auto flex flex-wrap items-center justify-center gap-x-2 gap-y-1 px-3 py-1.5 rounded-2xl sm:rounded-full bg-slate-950/85 border border-slate-700/75 backdrop-blur-md shadow-xl text-xs max-w-full"
+              className="pointer-events-auto flex flex-wrap items-center justify-center gap-x-2 gap-y-1 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-2xl sm:rounded-full bg-slate-950/85 border border-slate-700/75 backdrop-blur-md shadow-xl text-xs max-w-full"
               title={activeEdgeInfo?.detail || activeTip}
             >
               <span className="font-mono font-bold text-slate-100">
@@ -1926,10 +1931,10 @@ export function App() {
                     {activeEdgeInfo.compactCue}
                   </span>
 
-                  {/* 3-Point Ferrule Bar: Left | Center | Right */}
+                  {/* 3-Point Ferrule Bar: Left | Center | Right (Desktop sm+ only to keep mobile HUD sleek!) */}
                   {activeEdgeInfo.targetZone !== 'cueball' && (
                     <div
-                      className="flex items-center rounded-full bg-slate-900/95 border border-slate-700/80 p-0.5 text-[10px] font-bold"
+                      className="hidden sm:flex items-center rounded-full bg-slate-900/95 border border-slate-700/80 p-0.5 text-[10px] font-bold"
                       title={activeEdgeInfo.detail}
                     >
                       {(

@@ -918,12 +918,11 @@ export function App() {
             helpersActive && (aimSys === 'ghost' || aimSys === 'both'),
           showSvbOverlay:
             helpersActive && (aimSys === 'svb' || aimSys === 'both'),
-          showThrowLine: rs.trainingMode !== 'free',
-          showCueAimLine: !inBlindUnrevealed && rs.trainingMode !== 'free',
+          showThrowLine: true,
+          showCueAimLine: !inBlindUnrevealed,
           showShaftGuides:
             rs.profile.showShaftGuides &&
-            !inBlindUnrevealed &&
-            rs.trainingMode !== 'free',
+            !inBlindUnrevealed,
           predictedCuePath: rs.predictedCuePath,
           positionZone: rs.profile.showPositionZone ? rs.positionZone : null,
           aimAnalysis: rs.aimAnalysis,
@@ -1689,9 +1688,7 @@ export function App() {
                       ? 'Guided'
                       : trainingMode === 'blind'
                         ? 'Blind'
-                        : trainingMode === 'quiz'
-                          ? 'Quiz'
-                          : 'Free'}
+                        : 'Quiz'}
                 </span>
                 <ChevronDown
                   className={`w-4 h-4 transition-transform ${modeMenuOpen ? 'rotate-180' : ''}`}
@@ -1711,7 +1708,6 @@ export function App() {
                         { id: 'guided', label: 'Guided', hint: 'HUD only, aim yourself', dot: 'bg-orange-400' },
                         { id: 'blind', label: 'Blind', hint: 'No guides until Check', dot: 'bg-amber-400' },
                         { id: 'quiz', label: 'Quiz', hint: 'Guess the Shaft Aiming stage', dot: 'bg-violet-400' },
-                        { id: 'free', label: 'Free', hint: 'Clean table, no HUD', dot: 'bg-sky-300' },
                       ] as const
                     ).map(({ id, label, hint, dot }) => (
                       <button
@@ -1747,7 +1743,6 @@ export function App() {
                   { id: 'guided', label: 'Guided' },
                   { id: 'blind', label: 'Blind' },
                   { id: 'quiz', label: 'Quiz' },
-                  { id: 'free', label: 'Free' },
                 ] as const
               ).map(({ id, label }) => (
                 <button

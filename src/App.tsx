@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronDown,
+  CircleDot,
   Compass,
   Crosshair,
+  Eye,
   FlipHorizontal2,
+  LayoutGrid,
   Menu,
   MoreHorizontal,
   Move,
@@ -14,6 +17,7 @@ import {
   Shuffle,
   SlidersHorizontal,
   Sparkles,
+  User,
   Volume2,
   VolumeX,
   ZoomIn,
@@ -132,6 +136,7 @@ export function App() {
   const [aimZoom, setAimZoom] = useState(false);
   const [svbMapOpen, setSvbMapOpen] = useState(false);
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
+  const [overlayMenuOpen, setOverlayMenuOpen] = useState(false);
   const [mobileFineAimOpen, setMobileFineAimOpen] = useState(false);
   const [mobileSpeedOpen, setMobileSpeedOpen] = useState(false);
   const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
@@ -1668,8 +1673,11 @@ export function App() {
             <div className="relative sm:hidden">
               <button
                 type="button"
-                onClick={() => setModeMenuOpen((v) => !v)}
-                className={`h-10 flex items-center gap-1.5 px-3.5 rounded-full border backdrop-blur-md text-xs font-extrabold shadow-lg transition ${
+                onClick={() => {
+                  setModeMenuOpen((v) => !v);
+                  setOverlayMenuOpen(false);
+                }}
+                className={`h-10 flex items-center gap-1.5 px-3.5 rounded-full border backdrop-blur-md text-sm font-extrabold shadow-lg transition ${
                   trainingMode === 'blind'
                     ? 'bg-amber-400 border-amber-300 text-slate-950'
                     : trainingMode === 'guided'
@@ -1701,7 +1709,7 @@ export function App() {
                     className="fixed inset-0 z-30"
                     onClick={() => setModeMenuOpen(false)}
                   />
-                  <div className="absolute left-0 top-full mt-1.5 z-40 w-44 rounded-2xl bg-slate-950/95 border border-slate-700/80 backdrop-blur-xl shadow-2xl p-1 flex flex-col gap-0.5">
+                  <div className="absolute left-0 top-full mt-1.5 z-40 w-52 rounded-2xl bg-slate-950/95 border border-slate-700/80 backdrop-blur-xl shadow-2xl p-1.5 flex flex-col gap-0.5">
                     {(
                       [
                         { id: 'learn', label: 'Learn', hint: 'Full visual guides', dot: 'bg-sky-400' },
@@ -1717,16 +1725,16 @@ export function App() {
                           handleSwitchMode(id);
                           setModeMenuOpen(false);
                         }}
-                        className={`flex items-center gap-2 px-2.5 py-2 rounded-xl text-left transition ${
+                        className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left transition ${
                           trainingMode === id
                             ? 'bg-slate-800/95 text-white'
                             : 'text-slate-300 hover:bg-slate-900 hover:text-white'
                         }`}
                       >
-                        <span className={`w-2 h-2 rounded-full shrink-0 ${dot}`} />
+                        <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${dot}`} />
                         <div className="leading-tight">
-                          <div className="text-xs font-bold">{label}</div>
-                          <div className="text-[10px] text-slate-400">{hint}</div>
+                          <div className="text-sm font-bold">{label}</div>
+                          <div className="text-[11px] text-slate-400">{hint}</div>
                         </div>
                       </button>
                     ))}
@@ -1849,18 +1857,18 @@ export function App() {
             </button>
           </div>
 
-          {/* Row 2 on Mobile (Full Width Thumb-Friendly Camera Bar) / Right Side on Desktop */}
+          {/* Row 2 on Mobile (Full Width Option-A Icon + Short Label Camera Bar) / Right Side on Desktop */}
           <div className="pointer-events-auto flex items-center gap-1.5 w-full sm:w-auto">
-            <div className="flex items-center w-full sm:w-auto rounded-full bg-slate-950/80 border border-slate-700/70 backdrop-blur-md p-0.5 shadow-lg">
+            <div className="flex items-center w-full sm:w-auto rounded-2xl sm:rounded-full bg-slate-950/85 border border-slate-700/70 backdrop-blur-md p-0.5 shadow-lg">
               {(
                 [
-                  { id: 'queue', label: 'Cue', key: '1' },
-                  { id: 'standing', label: 'Stand Up', key: '2' },
-                  { id: 'contact', label: 'Contact Point', key: '5' },
-                  { id: 'topdown', label: 'Top', key: '3' },
-                  { id: 'pocket', label: 'Pocket', key: '4' },
+                  { id: 'queue', label: 'Cue', mobileLabel: 'Cue', key: '1', Icon: Eye },
+                  { id: 'standing', label: 'Stand Up', mobileLabel: 'Stand', key: '2', Icon: User },
+                  { id: 'contact', label: 'Contact Point', mobileLabel: 'Contact', key: '5', Icon: Crosshair },
+                  { id: 'topdown', label: 'Top', mobileLabel: 'Top', key: '3', Icon: LayoutGrid },
+                  { id: 'pocket', label: 'Pocket', mobileLabel: 'Pocket', key: '4', Icon: CircleDot },
                 ] as const
-              ).map(({ id, label, key }) => (
+              ).map(({ id, label, mobileLabel, key, Icon }) => (
                 <button
                   key={id}
                   type="button"
@@ -1869,13 +1877,15 @@ export function App() {
                     setCameraMode(id);
                   }}
                   title={`Camera: ${label} (Key ${key})`}
-                  className={`flex-1 sm:flex-none text-center whitespace-nowrap px-1.5 sm:px-2.5 py-2 sm:py-1 rounded-full text-[11px] font-medium transition ${
+                  className={`flex-1 sm:flex-none flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-0 whitespace-nowrap px-1.5 sm:px-2.5 py-1.5 sm:py-1 rounded-xl sm:rounded-full transition ${
                     cameraMode === id
-                      ? 'bg-slate-100 text-slate-950 font-bold'
-                      : 'text-slate-300 hover:text-white'
+                      ? 'bg-slate-100 text-slate-950 font-bold shadow-sm'
+                      : 'text-slate-300 hover:text-white font-medium'
                   }`}
                 >
-                  {label}
+                  <Icon className="w-4 h-4 sm:hidden shrink-0" />
+                  <span className="sm:hidden text-[11px] leading-none">{mobileLabel}</span>
+                  <span className="hidden sm:inline text-[11px]">{label}</span>
                 </button>
               ))}
             </div>
@@ -1891,14 +1901,14 @@ export function App() {
           </div>
         </div>
 
-        {/* LIVE AIMING TELEMETRY PILL (Compact 2-Part Badge + 3-Point Bar on desktop!) */}
+        {/* LIVE AIMING TELEMETRY PILL (Compact 2-Part Badge + Dropdown on mobile, 3-Point Bar on desktop!) */}
         {!hideTelemetry && aimAnalysis && !editMode && (
           <div className="flex justify-center">
             <div
-              className="pointer-events-auto flex flex-wrap items-center justify-center gap-x-2 gap-y-1 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-2xl sm:rounded-full bg-slate-950/85 border border-slate-700/75 backdrop-blur-md shadow-xl text-xs max-w-full"
+              className="pointer-events-auto flex flex-wrap items-center justify-center gap-x-2 gap-y-1.5 px-3 py-1.5 rounded-2xl sm:rounded-full bg-slate-950/85 border border-slate-700/75 backdrop-blur-md shadow-xl text-sm sm:text-xs max-w-full"
               title={activeEdgeInfo?.detail || activeTip}
             >
-              <span className="font-mono font-bold text-slate-100">
+              <span className="font-mono font-extrabold text-slate-100 text-sm sm:text-xs">
                 {aimAnalysis.fraction.cutAngleDeg.toFixed(1)}°
               </span>
 
@@ -1914,7 +1924,7 @@ export function App() {
                     }
                   />
                   <span
-                    className={`px-2 py-0.5 rounded-full border text-[11px] font-extrabold tracking-tight ${
+                    className={`px-2.5 sm:px-2 py-0.5 rounded-full border text-xs sm:text-[11px] font-extrabold tracking-tight ${
                       activeEdgeInfo.targetZone === 'cueball'
                         ? 'bg-pink-500/20 border-pink-400/60 text-pink-200'
                         : activeEdgeInfo.targetZone === 'contact'
@@ -1963,7 +1973,7 @@ export function App() {
               {activeAimSys === 'ghost' && (
                 <>
                   <span className="text-slate-600">·</span>
-                  <span className="font-bold text-sky-300">
+                  <span className="font-bold text-sky-300 text-xs sm:text-xs">
                     {aimAnalysis.fraction.label} ({aimAnalysis.fraction.overlapPercent}%)
                   </span>
                 </>
@@ -1985,8 +1995,92 @@ export function App() {
 
               {(trainingMode === 'learn' ||
                 (trainingMode === 'quiz' && quizGuess !== null)) && (
-                <div className="flex items-center gap-1 ml-0.5">
-                  <div className="flex items-center rounded-full bg-slate-900/90 border border-slate-700/80 p-0.5">
+                <div className="flex items-center gap-1.5 sm:gap-1 ml-0.5">
+                  {/* Mobile (<sm): Compact Overlay Dropdown (Off / Shaft / Ghost / Both) */}
+                  <div className="relative sm:hidden">
+                    <button
+                      type="button"
+                      onClick={() => setOverlayMenuOpen((v) => !v)}
+                      className={`flex items-center gap-1 px-2.5 py-1 rounded-full border text-xs font-bold transition ${
+                        !showGhostBall
+                          ? 'bg-slate-800 border-slate-600 text-slate-200'
+                          : activeAimSys === 'ghost'
+                            ? 'bg-sky-400 border-sky-300 text-slate-950'
+                            : 'bg-orange-400 border-orange-300 text-slate-950'
+                      }`}
+                    >
+                      <span>
+                        {!showGhostBall
+                          ? 'Off'
+                          : activeAimSys === 'svb'
+                            ? 'Shaft'
+                            : activeAimSys === 'ghost'
+                              ? 'Ghost'
+                              : 'Both'}
+                      </span>
+                      <ChevronDown
+                        className={`w-3.5 h-3.5 transition-transform ${overlayMenuOpen ? 'rotate-180' : ''}`}
+                      />
+                    </button>
+
+                    {overlayMenuOpen && (
+                      <>
+                        <div
+                          className="fixed inset-0 z-30"
+                          onClick={() => setOverlayMenuOpen(false)}
+                        />
+                        <div className="absolute right-0 top-full mt-1.5 z-40 w-40 rounded-2xl bg-slate-950/95 border border-slate-700/80 backdrop-blur-xl shadow-2xl p-1 flex flex-col gap-0.5">
+                          {trainingMode === 'learn' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShowGhostBall(false);
+                                setOverlayMenuOpen(false);
+                              }}
+                              className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition ${
+                                !showGhostBall
+                                  ? 'bg-slate-800 text-white'
+                                  : 'text-slate-300 hover:bg-slate-900'
+                              }`}
+                            >
+                              <span>Off</span>
+                              <span className="text-[10px] font-normal text-slate-400">No lines</span>
+                            </button>
+                          )}
+                          {(
+                            [
+                              { id: 'svb', label: 'Shaft', hint: '6-Stage' },
+                              { id: 'ghost', label: 'Ghost', hint: 'Ghost Ball' },
+                              { id: 'both', label: 'Both', hint: 'Compare' },
+                            ] as { id: AimingSystem; label: string; hint: string }[]
+                          ).map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => {
+                                setShowGhostBall(true);
+                                handleUpdateProfile({ aimingSystem: opt.id });
+                                setOverlayMenuOpen(false);
+                              }}
+                              className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition ${
+                                showGhostBall && activeAimSys === opt.id
+                                  ? 'bg-slate-800 text-white'
+                                  : 'text-slate-300 hover:bg-slate-900'
+                              }`}
+                            >
+                              <span>{opt.label}</span>
+                              <span className="text-[10px] font-normal text-slate-400">
+                                {opt.hint}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </div>
+
+                  {/* Desktop (sm+): Inline Off | Shaft | Ghost | Both Pills */}
+                  <div className="hidden sm:flex items-center rounded-full bg-slate-900/90 border border-slate-700/80 p-0.5">
                     {trainingMode === 'learn' && (
                       <button
                         type="button"
@@ -2031,7 +2125,7 @@ export function App() {
                   <button
                     type="button"
                     onClick={() => handleSnapToGhost(true)}
-                    className="px-2 py-0.5 rounded-full bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/40 text-sky-200 text-[10px] font-semibold"
+                    className="px-2.5 sm:px-2 py-1 sm:py-0.5 rounded-full bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/40 text-sky-200 text-xs sm:text-[10px] font-bold sm:font-semibold"
                     title="Snap exactly to the true pocket line (incl. Throw & Squirt)"
                   >
                     Align
@@ -2286,8 +2380,8 @@ export function App() {
         {trainingMode === 'quiz' && !editMode && !isSimulating && (
           <div className="pointer-events-auto w-full max-w-4xl">
             {quizGuess === null && aimAnalysis ? (
-              <div className="px-3 py-2 rounded-2xl bg-slate-950/90 border border-violet-400/45 backdrop-blur-xl shadow-2xl space-y-1.5">
-                <div className="flex items-center justify-between gap-2 text-[11px]">
+              <div className="px-3 py-2.5 rounded-2xl bg-slate-950/90 border border-violet-400/45 backdrop-blur-xl shadow-2xl space-y-2">
+                <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="font-bold text-violet-200">
                     Stage Quiz · Pick Ferrule → Object Ball
                   </span>
@@ -2309,7 +2403,7 @@ export function App() {
                         key={m.stage}
                         type="button"
                         onClick={() => handleQuizAnswer(m.stage)}
-                        className={`px-2 py-1.5 rounded-xl border text-left transition ${
+                        className={`px-2.5 py-2 rounded-xl border text-left transition ${
                           m.targetZone === 'contact'
                             ? 'bg-cyan-500/10 hover:bg-cyan-500/25 border-cyan-400/40'
                             : m.targetZone === 'cueball'
@@ -2317,12 +2411,12 @@ export function App() {
                               : 'bg-orange-500/10 hover:bg-orange-500/25 border-orange-400/40'
                         }`}
                       >
-                        <div className="text-[11px] font-extrabold text-white leading-tight">
+                        <div className="text-xs font-extrabold text-white leading-tight">
                           {dirLabels.compactLabel}
                         </div>
-                        <div className="flex items-center justify-between gap-1 mt-0.5">
+                        <div className="flex items-center justify-between gap-1 mt-1">
                           <span
-                            className={`text-[9px] font-bold ${
+                            className={`text-[10px] font-bold ${
                               m.targetZone === 'contact'
                                 ? 'text-cyan-300'
                                 : m.targetZone === 'cueball'
@@ -2332,7 +2426,7 @@ export function App() {
                           >
                             S{m.stage}
                           </span>
-                          <span className="text-[9px] text-slate-400 font-mono">
+                          <span className="text-[10px] text-slate-400 font-mono">
                             {m.angleRangeLabel}
                           </span>
                         </div>
@@ -2343,7 +2437,7 @@ export function App() {
               </div>
             ) : (
               <div
-                className={`flex flex-wrap items-center justify-center gap-2 px-3.5 py-1.5 rounded-full border backdrop-blur-xl shadow-2xl ${
+                className={`flex flex-wrap items-center justify-center gap-2 px-4 py-2 rounded-full border backdrop-blur-xl shadow-2xl ${
                   !aimAnalysis
                     ? 'bg-emerald-950/90 border-emerald-400/60 text-emerald-100'
                     : quizGuess === aimAnalysis.svb.stage
@@ -2353,7 +2447,7 @@ export function App() {
               >
                 {aimAnalysis ? (
                   <>
-                    <span className="text-xs font-extrabold">
+                    <span className="text-xs sm:text-sm font-extrabold">
                       {quizGuess === aimAnalysis.svb.stage
                         ? `✓ Correct! ${aimAnalysis.svb.compactCue}`
                         : quizGuess !== null
@@ -2365,19 +2459,19 @@ export function App() {
                             } → Correct: ${aimAnalysis.svb.compactCue}`
                           : `Stage ${aimAnalysis.svb.stage}: ${aimAnalysis.svb.compactCue}`}
                     </span>
-                    <span className="text-[11px] opacity-80 font-mono">
+                    <span className="text-xs opacity-85 font-mono">
                       ({aimAnalysis.fraction.cutAngleDeg.toFixed(1)}°)
                     </span>
                   </>
                 ) : (
-                  <span className="text-xs font-extrabold">
+                  <span className="text-xs sm:text-sm font-extrabold">
                     ✓ Ball potted! Ready for the next cut
                   </span>
                 )}
                 <button
                   type="button"
                   onClick={handleNextQuizShot}
-                  className="px-2.5 py-1 rounded-full bg-violet-400 hover:bg-violet-300 text-slate-950 text-[11px] font-extrabold transition"
+                  className="px-3 py-1.5 rounded-full bg-violet-400 hover:bg-violet-300 text-slate-950 text-xs font-extrabold transition"
                 >
                   Next Question →
                 </button>
@@ -2458,10 +2552,10 @@ export function App() {
             {mobileSpeedOpen && (
               <div className="pointer-events-auto sm:hidden flex items-center gap-3 px-4 py-2.5 rounded-full bg-slate-950/95 border border-sky-400/50 backdrop-blur-xl shadow-2xl w-full max-w-xs">
                 <div className="flex flex-col leading-none shrink-0">
-                  <span className="text-[9px] uppercase tracking-wider text-slate-400">
+                  <span className="text-[10px] uppercase tracking-wider text-slate-400">
                     {speedLabel}
                   </span>
-                  <span className="text-xs font-mono font-bold text-sky-300">
+                  <span className="text-sm font-mono font-bold text-sky-300">
                     {shotSpeed.toFixed(1)} m/s
                   </span>
                 </div>
@@ -2601,7 +2695,7 @@ export function App() {
                     setMobileToolsOpen(false);
                     setCuePadOpen(false);
                   }}
-                  className={`sm:hidden h-11 px-3 rounded-full border backdrop-blur-md text-xs font-mono font-extrabold shadow-lg transition ${
+                  className={`sm:hidden h-11 px-3 rounded-full border backdrop-blur-md text-sm font-mono font-extrabold shadow-lg transition ${
                     mobileSpeedOpen
                       ? 'bg-sky-400 border-sky-300 text-slate-950'
                       : 'bg-slate-950/85 border-slate-700/75 text-sky-300'

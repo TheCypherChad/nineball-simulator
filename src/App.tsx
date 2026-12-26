@@ -173,6 +173,31 @@ export function App() {
   const [tipY, setTipY] = useState(0);
   const [elevationDeg, setElevationDeg] = useState(2);
 
+  // Android / Desktop PWA 1-Tap Install Prompt
+  const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<{
+    prompt: () => Promise<void>;
+    userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+  } | null>(null);
+
+  useEffect(() => {
+    const onBeforeInstallPrompt = (e: Event) => {
+      e.preventDefault();
+      setDeferredInstallPrompt(
+        e as unknown as {
+          prompt: () => Promise<void>;
+          userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+        }
+      );
+    };
+    const onAppInstalled = () => setDeferredInstallPrompt(null);
+    window.addEventListener('beforeinstallprompt', onBeforeInstallPrompt);
+    window.addEventListener('appinstalled', onAppInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstallPrompt);
+      window.removeEventListener('appinstalled', onAppInstalled);
+    };
+  }, []);
+
   // Interactive UI Panels, Slow-Mo Replay & Feedback
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [cuePadOpen, setCuePadOpen] = useState(false);
@@ -2308,12 +2333,14 @@ export function App() {
 
               <div className="grid grid-cols-4 gap-1">
                 {CORNER_POCKET_META.map((c) => {
-                  const mobileLabel = c.shortLabel
-                    .replace(/^[↖↗↙↘]\s*/, '')
-                    .replace('Foot-Left', 'Foot-L')
-                    .replace('Foot-Right', 'Foot-R')
-                    .replace('Head-Left', 'Head-L')
-                    .replace('Head-Right', 'Head-R');
+                  const mobileLabel =
+                    c.id === 'TR'
+                      ? '↑ Left'
+                      : c.id === 'BR'
+                        ? '↑ Right'
+                        : c.id === 'TL'
+                          ? '↓ Left'
+                          : '↓ Right';
                   return (
                     <button
                       key={c.id}
@@ -2322,6 +2349,7 @@ export function App() {
                         setAngleLabCorner(c.id);
                         applyAngleLab(c.id, angleLabDeg, angleLabSide);
                       }}
+                      title={c.shortLabel}
                       className={`h-8 px-1 rounded-xl border text-xs font-bold transition truncate ${
                         angleLabCorner === c.id
                           ? 'bg-orange-400 border-orange-300 text-slate-950 shadow-sm'
@@ -3040,6 +3068,16 @@ export function App() {
           setTablePrefs(loadTablePrefs());
           setCustomDrills(loadCustomDrills());
           setStats(loadStats());
+        }}
+        canInstallPwa={deferredInstallPrompt !== null}
+        onInstallPwa={async () => {
+          if (!deferredInstallPrompt) return;
+          await deferredInstallPrompt.prompt();
+          const choice = await deferredInstallPrompt.userChoice;
+          if (choice.outcome === 'accepted') {
+            setDeferredInstallPrompt(null);
+            showToast('App installed! Launch it from your home screen.');
+          }
         }}
       />
 

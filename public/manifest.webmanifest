@@ -1,18 +1,40 @@
 {
+  "id": "./",
   "name": "9-Ball Aiming & Physics Simulator",
   "short_name": "9-Ball Sim",
-  "description": "Realistic 3D 9-Ball Pool Simulator with player-height camera, SVB aiming, Ghost Ball, Stage Quiz, and authentic 3D billiard physics.",
+  "description": "Realistic 3D 9-Ball Pool Simulator with player-height camera, Shaft Aiming, Ghost Ball, Stage Quiz, and authentic 3D billiard physics.",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",
   "background_color": "#0b1018",
   "theme_color": "#0b1018",
+  "categories": ["sports", "games", "education"],
   "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
     {
       "src": "./icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }

@@ -170,9 +170,10 @@ export const SvbAngleChart: React.FC<SvbAngleChartProps> = ({
   // Pocket is straight UP (12 o'clock). Object Ball sits at (ox, oy).
   // For a LEFT cut, cue ball approaches from the RIGHT-BOTTOM (+angle from 6 o'clock).
   // For a RIGHT cut, cue ball approaches from the LEFT-BOTTOM (-angle from 6 o'clock).
-  const ox = 260;
-  const oy = 76;
-  const fanR = 136;
+  // Tight, zoomed-in SVG geometry (240 x 238) so wedges & labels render 2x+ larger on mobile!
+  const ox = cutSide === 'left' ? 54 : 186;
+  const oy = 68;
+  const fanR = 144;
   const sideSign = cutSide === 'left' ? 1 : -1; // +1 => fan opens right, -1 => fan opens left
 
   const polarPoint = (degFromDown: number, r: number): [number, number] => {
@@ -183,7 +184,6 @@ export const SvbAngleChart: React.FC<SvbAngleChartProps> = ({
   const sectorPath = (startDeg: number, endDeg: number, rOuter: number): string => {
     const [x1, y1] = polarPoint(startDeg, rOuter);
     const [x2, y2] = polarPoint(endDeg, rOuter);
-    // Sweep flag depends on sideSign so the arc always bows outward cleanly
     const sweep = sideSign > 0 ? 0 : 1;
     return `M ${ox} ${oy} L ${x1.toFixed(1)} ${y1.toFixed(1)} A ${rOuter} ${rOuter} 0 0 ${sweep} ${x2.toFixed(1)} ${y2.toFixed(1)} Z`;
   };
@@ -196,24 +196,24 @@ export const SvbAngleChart: React.FC<SvbAngleChartProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center p-2.5 sm:p-4 bg-slate-950/65 backdrop-blur-sm"
+      className="fixed inset-0 z-40 flex items-center justify-center p-2 sm:p-4 bg-slate-950/70 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-3xl bg-slate-950/95 border border-slate-700/80 shadow-2xl p-3.5 sm:p-5 space-y-3.5"
+        className="w-full max-w-4xl max-h-[94dvh] overflow-y-auto rounded-3xl bg-slate-950/95 border border-slate-700/80 shadow-2xl p-3.5 sm:p-5 space-y-3.5"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm sm:text-base font-extrabold text-white tracking-tight">
+            <h2 className="text-base sm:text-lg font-extrabold text-white tracking-tight">
               Shaft Aiming · 6-Stage Map{' '}
-              <span className="text-xs font-semibold text-slate-400">
-                (13.0 mm Ferrule · 0°–55°)
+              <span className="text-xs sm:text-sm font-semibold text-slate-400">
+                (13.0 mm · 0°–55°)
               </span>
             </h2>
-            <p className="text-[11px] text-slate-400">
-              Click any angle wedge or stage card to load that exact cut on the table.
+            <p className="text-xs text-slate-400 mt-0.5">
+              Tap any angle wedge or stage card to load that exact cut on the table.
             </p>
           </div>
 
@@ -221,275 +221,248 @@ export const SvbAngleChart: React.FC<SvbAngleChartProps> = ({
             <button
               type="button"
               onClick={() => setCutSide((s) => (s === 'left' ? 'right' : 'left'))}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/50 text-sky-200 text-xs font-bold transition"
+              className="h-9 flex items-center gap-1.5 px-3.5 rounded-full bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/50 text-sky-200 text-xs sm:text-sm font-bold transition"
               title="Mirror Left Cut ↔ Right Cut"
             >
-              <FlipHorizontal2 className="w-3.5 h-3.5" />
+              <FlipHorizontal2 className="w-4 h-4" />
               <span>{cutSide === 'left' ? 'Left Cut' : 'Right Cut'}</span>
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-full bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-white transition"
+              className="w-9 h-9 flex items-center justify-center rounded-full bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-white transition"
               title="Close Shaft Map (Key M or Esc)"
+              aria-label="Close Shaft Map"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        {/* Centerpiece: Interactive 0°–55° Cut-Angle Fan SVG */}
-        <div className="rounded-2xl bg-[#091322] border border-slate-800/90 p-2 sm:p-3">
-          <svg
-            viewBox="0 0 520 228"
-            className="w-full h-auto max-h-[250px] select-none"
-            role="img"
-            aria-label="Shaft Aiming 0 to 55 degree cut angle fan"
-          >
-            {/* Pocket at top center */}
-            <circle cx={ox} cy={18} r={11} fill="#020617" stroke="#334155" strokeWidth="2" />
-            <text
-              x={ox}
-              y={10}
-              textAnchor="middle"
-              fill="#94a3b8"
-              fontSize="8.5"
-              fontWeight="700"
+        {/* Centerpiece: Zoomed-in 0°–55° Cut-Angle Fan + Responsive HTML 2-Zone Rule Card */}
+        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center rounded-2xl bg-[#091322] border border-slate-800/90 p-3 sm:p-4">
+          <div className="sm:col-span-7 flex justify-center">
+            <svg
+              viewBox="0 0 240 238"
+              className="w-full max-w-[320px] sm:max-w-[340px] h-auto select-none"
+              role="img"
+              aria-label="Shaft Aiming 0 to 55 degree cut angle fan"
             >
-              POCKET
-            </text>
-
-            {/* Object-Ball-to-Pocket line */}
-            <line
-              x1={ox}
-              y1={oy - 14}
-              x2={ox}
-              y2={28}
-              stroke="#34d399"
-              strokeWidth="1.8"
-              strokeDasharray="4 3"
-            />
-            {/* Arrowhead toward pocket */}
-            <polygon
-              points={`${ox},24 ${ox - 4.5},33 ${ox + 4.5},33`}
-              fill="#34d399"
-            />
-
-            {/* Straight-in 0° reference axis downward */}
-            <line
-              x1={ox}
-              y1={oy}
-              x2={ox}
-              y2={oy + fanR + 10}
-              stroke="#334155"
-              strokeWidth="1"
-              strokeDasharray="3 3"
-            />
-
-            {/* 6 Interactive Angle Wedges */}
-            {STAGE_FAN_SPECS.map((spec) => {
-              const isCurrent = liveMatchesSide && currentStage === spec.stage;
-              const midDeg = (spec.minDeg + spec.maxDeg) / 2;
-              const labelRadii: Record<SvbStageNumber, number> = {
-                1: fanR * 0.86,
-                2: fanR * 0.66,
-                3: fanR * 0.86,
-                4: fanR * 0.66,
-                5: fanR * 0.86,
-                6: fanR * 0.74,
-              };
-              const [lx, ly] = polarPoint(midDeg, labelRadii[spec.stage]);
-              return (
-                <g
-                  key={spec.stage}
-                  className="cursor-pointer group"
-                  onClick={() => onSelectStage(spec.stage, cutSide, spec.sampleDeg)}
-                >
-                  <path
-                    d={sectorPath(spec.minDeg, spec.maxDeg, fanR)}
-                    fill={isCurrent ? spec.activeFill : spec.fill}
-                    stroke={spec.stroke}
-                    strokeWidth={isCurrent ? 2 : 1}
-                    opacity={isCurrent ? 1 : 0.92}
-                  />
-                  <text
-                    x={lx}
-                    y={ly + 3}
-                    textAnchor="middle"
-                    fill={isCurrent ? '#ffffff' : spec.textColor}
-                    fontSize={spec.stage === 1 ? '9.5' : '11'}
-                    fontWeight="800"
-                  >
-                    S{spec.stage}
-                  </text>
-                </g>
-              );
-            })}
-
-            {/* Degree tick labels along the outer arc */}
-            {[0, 4, 15, 23, 31, 39, 55].map((deg) => {
-              const [tx, ty] = polarPoint(deg, fanR + 13);
-              const isMajor = deg === 15 || deg === 39;
-              return (
-                <text
-                  key={deg}
-                  x={tx}
-                  y={ty + 3}
-                  textAnchor="middle"
-                  fill={isMajor ? '#f8fafc' : '#94a3b8'}
-                  fontSize={isMajor ? '10.5' : '9'}
-                  fontWeight={isMajor ? '800' : '600'}
-                >
-                  {deg}°
-                </text>
-              );
-            })}
-
-            {/* Key Mental Zone Callout Labels on the open opposite side */}
-            <g>
-              <rect
-                x={cutSide === 'left' ? 18 : 340}
-                y={64}
-                width={162}
-                height={118}
-                rx={12}
-                fill="rgba(15, 23, 42, 0.82)"
-                stroke="#1e293b"
-                strokeWidth="1"
-              />
+              {/* Pocket at top */}
+              <circle cx={ox} cy={20} r={11} fill="#020617" stroke="#334155" strokeWidth="2" />
               <text
-                x={cutSide === 'left' ? 30 : 352}
-                y={84}
-                fill="#e2e8f0"
-                fontSize="10"
+                x={ox}
+                y={8}
+                textAnchor="middle"
+                fill="#94a3b8"
+                fontSize="8.5"
                 fontWeight="800"
               >
-                THE 2-ZONE RULE
+                POCKET
               </text>
 
-              <circle cx={cutSide === 'left' ? 34 : 356} cy={104} r={4} fill="#22d3ee" />
-              <text
-                x={cutSide === 'left' ? 44 : 366}
-                y={107}
-                fill="#a5f3fc"
-                fontSize="9.5"
-                fontWeight="700"
-              >
-                0°–15° → Contact Point
-              </text>
-              <text
-                x={cutSide === 'left' ? 44 : 366}
-                y={119}
-                fill="#94a3b8"
-                fontSize="8.5"
-              >
-                S1 Center · S2 {cutSide === 'left' ? 'Left' : 'Right'} Edge
-              </text>
+              {/* Object-Ball-to-Pocket line */}
+              <line
+                x1={ox}
+                y1={oy - 14}
+                x2={ox}
+                y2={30}
+                stroke="#34d399"
+                strokeWidth="2"
+                strokeDasharray="4 3"
+              />
+              <polygon
+                points={`${ox},26 ${ox - 5},36 ${ox + 5},36`}
+                fill="#34d399"
+              />
 
-              <circle cx={cutSide === 'left' ? 34 : 356} cy={137} r={4} fill="#fb923c" />
-              <text
-                x={cutSide === 'left' ? 44 : 366}
-                y={140}
-                fill="#fed7aa"
-                fontSize="9.5"
-                fontWeight="700"
-              >
-                15°–39° → {cutSide === 'left' ? 'Right' : 'Left'} Edge
-              </text>
-              <text
-                x={cutSide === 'left' ? 44 : 366}
-                y={152}
-                fill="#94a3b8"
-                fontSize="8.5"
-              >
-                S3 {cutSide === 'left' ? 'Right' : 'Left'} · S4 Center · S5{' '}
-                {cutSide === 'left' ? 'Left' : 'Right'}
-              </text>
+              {/* Straight-in 0° reference axis downward */}
+              <line
+                x1={ox}
+                y1={oy}
+                x2={ox}
+                y2={oy + fanR + 10}
+                stroke="#334155"
+                strokeWidth="1.2"
+                strokeDasharray="3 3"
+              />
 
-              <circle cx={cutSide === 'left' ? 34 : 356} cy={169} r={4} fill="#f472b6" />
-              <text
-                x={cutSide === 'left' ? 44 : 366}
-                y={172}
-                fill="#fbcfe8"
-                fontSize="9.5"
-                fontWeight="700"
-              >
-                &gt;39° → Cue Ball Edge
-              </text>
-            </g>
-
-            {/* Live Current-Shot Pointer Ray & Cue Ball */}
-            {liveMatchesSide && clampedLiveDeg !== null && (() => {
-              const [cx, cy] = polarPoint(clampedLiveDeg, fanR - 14);
-              const badgeX = cutSide === 'left' ? ox + 150 : ox - 196;
-              return (
-                <g>
-                  <line
-                    x1={ox}
-                    y1={oy}
-                    x2={cx}
-                    y2={cy}
-                    stroke="#f8fafc"
-                    strokeWidth="2.2"
-                  />
-                  <circle
-                    cx={cx}
-                    cy={cy}
-                    r={7.5}
-                    fill="#f8fafc"
-                    stroke="#0f172a"
-                    strokeWidth="1.5"
-                  />
-                  <circle cx={cx} cy={cy} r={1.8} fill="#ef4444" />
-                  <rect
-                    x={badgeX}
-                    y={24}
-                    width={92}
-                    height={22}
-                    rx={11}
-                    fill="#0f172a"
-                    stroke="#38bdf8"
-                    strokeWidth="1.2"
-                  />
-                  <text
-                    x={badgeX + 46}
-                    y={38}
-                    textAnchor="middle"
-                    fill="#7dd3fc"
-                    fontSize="9.5"
-                    fontWeight="800"
+              {/* 6 Interactive Angle Wedges */}
+              {STAGE_FAN_SPECS.map((spec) => {
+                const isCurrent = liveMatchesSide && currentStage === spec.stage;
+                const midDeg = (spec.minDeg + spec.maxDeg) / 2;
+                const labelRadii: Record<SvbStageNumber, number> = {
+                  1: fanR * 0.86,
+                  2: fanR * 0.66,
+                  3: fanR * 0.86,
+                  4: fanR * 0.66,
+                  5: fanR * 0.86,
+                  6: fanR * 0.74,
+                };
+                const [lx, ly] = polarPoint(midDeg, labelRadii[spec.stage]);
+                return (
+                  <g
+                    key={spec.stage}
+                    className="cursor-pointer group"
+                    onClick={() => onSelectStage(spec.stage, cutSide, spec.sampleDeg)}
                   >
-                    NOW: {currentCutAngleDeg.toFixed(1)}°
-                  </text>
-                </g>
-              );
-            })()}
+                    <path
+                      d={sectorPath(spec.minDeg, spec.maxDeg, fanR)}
+                      fill={isCurrent ? spec.activeFill : spec.fill}
+                      stroke={spec.stroke}
+                      strokeWidth={isCurrent ? 2.2 : 1.1}
+                      opacity={isCurrent ? 1 : 0.94}
+                    />
+                    <text
+                      x={lx}
+                      y={ly + 4}
+                      textAnchor="middle"
+                      fill={isCurrent ? '#ffffff' : spec.textColor}
+                      fontSize={spec.stage === 1 ? '10.5' : '12'}
+                      fontWeight="800"
+                    >
+                      S{spec.stage}
+                    </text>
+                  </g>
+                );
+              })}
 
-            {/* Object Ball at Fan Origin */}
-            <circle
-              cx={ox}
-              cy={oy}
-              r={13}
-              fill="#facc15"
-              stroke="#ffffff"
-              strokeWidth="1.4"
-            />
-            <circle cx={ox - 4} cy={oy - 4} r={3} fill="rgba(255,255,255,0.45)" />
-            <text
-              x={ox}
-              y={oy + 3.5}
-              textAnchor="middle"
-              fill="#0f172a"
-              fontSize="9.5"
-              fontWeight="900"
-            >
-              OB
-            </text>
-          </svg>
+              {/* Degree tick labels along the outer arc */}
+              {[0, 4, 15, 23, 31, 39, 55].map((deg) => {
+                const [tx, ty] = polarPoint(deg, fanR + 15);
+                const isMajor = deg === 15 || deg === 39;
+                return (
+                  <text
+                    key={deg}
+                    x={tx}
+                    y={ty + 3.5}
+                    textAnchor="middle"
+                    fill={isMajor ? '#f8fafc' : '#94a3b8'}
+                    fontSize={isMajor ? '11.5' : '10'}
+                    fontWeight={isMajor ? '800' : '600'}
+                  >
+                    {deg}°
+                  </text>
+                );
+              })}
+
+              {/* Live Current-Shot Pointer Ray & Cue Ball */}
+              {liveMatchesSide && clampedLiveDeg !== null && (() => {
+                const [cx, cy] = polarPoint(clampedLiveDeg, fanR - 14);
+                const badgeX = cutSide === 'left' ? 136 : 8;
+                return (
+                  <g>
+                    <line
+                      x1={ox}
+                      y1={oy}
+                      x2={cx}
+                      y2={cy}
+                      stroke="#f8fafc"
+                      strokeWidth="2.4"
+                    />
+                    <circle
+                      cx={cx}
+                      cy={cy}
+                      r={8}
+                      fill="#f8fafc"
+                      stroke="#0f172a"
+                      strokeWidth="1.6"
+                    />
+                    <circle cx={cx} cy={cy} r={2} fill="#ef4444" />
+                    <rect
+                      x={badgeX}
+                      y={16}
+                      width={96}
+                      height={24}
+                      rx={12}
+                      fill="#0f172a"
+                      stroke="#38bdf8"
+                      strokeWidth="1.3"
+                    />
+                    <text
+                      x={badgeX + 48}
+                      y={31.5}
+                      textAnchor="middle"
+                      fill="#7dd3fc"
+                      fontSize="10.5"
+                      fontWeight="800"
+                    >
+                      NOW: {currentCutAngleDeg.toFixed(1)}°
+                    </text>
+                  </g>
+                );
+              })()}
+
+              {/* Object Ball at Fan Origin */}
+              <circle
+                cx={ox}
+                cy={oy}
+                r={14}
+                fill="#facc15"
+                stroke="#ffffff"
+                strokeWidth="1.5"
+              />
+              <circle cx={ox - 4.5} cy={oy - 4.5} r={3.2} fill="rgba(255,255,255,0.45)" />
+              <text
+                x={ox}
+                y={oy + 3.8}
+                textAnchor="middle"
+                fill="#0f172a"
+                fontSize="10"
+                fontWeight="900"
+              >
+                OB
+              </text>
+            </svg>
+          </div>
+
+          {/* Crisp HTML 2-Zone Rule Legend (large & readable on mobile!) */}
+          <div className="sm:col-span-5 rounded-2xl bg-slate-900/90 border border-slate-800 p-3.5 space-y-2.5">
+            <div className="text-xs font-extrabold uppercase tracking-wider text-slate-300">
+              The 2-Zone Rule
+            </div>
+
+            <div className="flex items-start gap-2.5">
+              <span className="w-3 h-3 rounded-full bg-cyan-400 shrink-0 mt-1" />
+              <div className="leading-snug">
+                <div className="text-sm font-bold text-cyan-200">
+                  0°–15° → Contact Point
+                </div>
+                <div className="text-xs text-slate-400">
+                  S1 Center · S2 {cutSide === 'left' ? 'Left' : 'Right'} Edge
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-2.5">
+              <span className="w-3 h-3 rounded-full bg-orange-400 shrink-0 mt-1" />
+              <div className="leading-snug">
+                <div className="text-sm font-bold text-orange-200">
+                  15°–39° → {cutSide === 'left' ? 'Right' : 'Left'} Edge
+                </div>
+                <div className="text-xs text-slate-400">
+                  S3 {cutSide === 'left' ? 'Right' : 'Left'} · S4 Center · S5{' '}
+                  {cutSide === 'left' ? 'Left' : 'Right'}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-2.5">
+              <span className="w-3 h-3 rounded-full bg-pink-400 shrink-0 mt-1" />
+              <div className="leading-snug">
+                <div className="text-sm font-bold text-pink-200">
+                  &gt;39° → Cue Ball Edge
+                </div>
+                <div className="text-xs text-slate-400">
+                  S6 Overlap thin cuts
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
         {/* All 6 Visual Ferrule-vs-Ball Stage Cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
           {STAGE_FAN_SPECS.map((spec) => {
             const meta =
               SVB_STAGE_META.find((m) => m.stage === spec.stage) ?? SVB_STAGE_META[0];
@@ -513,9 +486,9 @@ export const SvbAngleChart: React.FC<SvbAngleChartProps> = ({
                 key={spec.stage}
                 type="button"
                 onClick={() => onSelectStage(spec.stage, cutSide, spec.sampleDeg)}
-                className={`flex flex-col items-center gap-1.5 p-2 rounded-2xl border text-center transition ${zoneStyles}`}
+                className={`flex flex-col items-center gap-2 p-2.5 rounded-2xl border text-center transition ${zoneStyles}`}
               >
-                <div className="flex items-center justify-between w-full text-[10px] font-bold">
+                <div className="flex items-center justify-between w-full text-xs font-bold">
                   <span className="text-white">Stage {spec.stage}</span>
                   <span className="font-mono text-slate-300">
                     {meta.angleRangeLabel}
@@ -527,9 +500,10 @@ export const SvbAngleChart: React.FC<SvbAngleChartProps> = ({
                   cutDirection={spec.stage === 1 ? 'straight' : cutSide}
                   cutAngleDeg={spec.sampleDeg}
                   ballColor="#facc15"
+                  className="w-[116px] h-[56px] sm:w-[96px] sm:h-[46px] shrink-0 rounded-xl bg-slate-950 border border-slate-700/80"
                 />
 
-                <div className="text-[11px] font-extrabold leading-tight text-slate-100">
+                <div className="text-xs font-extrabold leading-snug text-slate-100">
                   {previewSvb.compactCue}
                 </div>
               </button>

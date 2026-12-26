@@ -76,6 +76,9 @@ interface ControlDrawerProps {
   stats: TrainingStats;
   onResetStats: () => void;
   onBackupImported: () => void;
+  // PWA Install
+  canInstallPwa?: boolean;
+  onInstallPwa?: () => void;
 }
 
 export const ControlDrawer: React.FC<ControlDrawerProps> = ({
@@ -108,6 +111,8 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
   stats,
   onResetStats,
   onBackupImported,
+  canInstallPwa,
+  onInstallPwa,
 }) => {
   const [tab, setTab] = useState<DrawerTab>(initialTab);
   const [newShotName, setNewShotName] = useState('');
@@ -180,12 +185,12 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
         onPointerDown={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800">
+        <div className="flex items-center justify-between px-4 py-3.5 border-b border-slate-800">
           <div>
-            <h2 className="text-sm font-bold tracking-wide text-white">
+            <h2 className="text-base font-bold tracking-wide text-white">
               9-Ball Simulator · Menu
             </h2>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-xs text-slate-400 mt-0.5">
               {TABLE_SPECS[tableSize].shortLabel} · {profile.heightCm} cm ·{' '}
               {SHAFT_SPECS[profile.shaftType].shortLabel}
             </p>
@@ -193,14 +198,37 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300"
+            className="w-10 h-10 flex items-center justify-center rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800"
+            aria-label="Close Menu"
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5" />
           </button>
         </div>
 
+        {/* Optional 1-Tap Android/Desktop PWA Install Banner */}
+        {canInstallPwa && onInstallPwa && (
+          <div className="px-4 py-2.5 bg-emerald-500/15 border-b border-emerald-500/35 flex items-center justify-between gap-2">
+            <div className="leading-tight">
+              <div className="text-sm font-bold text-emerald-200">
+                Install as App
+              </div>
+              <div className="text-xs text-emerald-300/80">
+                Fullscreen &amp; offline on your home screen
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onInstallPwa}
+              className="shrink-0 h-9 px-3.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 shadow transition"
+            >
+              <Download className="w-4 h-4" />
+              <span>Install</span>
+            </button>
+          </div>
+        )}
+
         {/* Tab Bar */}
-        <div className="grid grid-cols-4 gap-1 p-2 border-b border-slate-800/80 bg-slate-900/50">
+        <div className="grid grid-cols-4 gap-1.5 p-2.5 border-b border-slate-800/80 bg-slate-900/50">
           {(
             [
               { id: 'drills', label: 'Drills', icon: Target },
@@ -213,20 +241,20 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
               key={id}
               type="button"
               onClick={() => setTab(id)}
-              className={`flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-[11px] font-medium transition ${
+              className={`flex flex-col items-center gap-1 py-2 rounded-xl text-xs font-semibold transition ${
                 tab === id
                   ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40'
                   : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
               }`}
             >
-              <Icon className="w-3.5 h-3.5" />
+              <Icon className="w-4 h-4" />
               {label}
             </button>
           ))}
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-4 touch-pan-y">
+        <div className="flex-1 overflow-y-auto p-4 pb-8 space-y-4 touch-pan-y">
           {/* TAB 1: DRILLS & RANDOM TRAINER */}
           {tab === 'drills' && (
             <>
@@ -234,11 +262,11 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
               <div className="p-3.5 rounded-xl bg-gradient-to-br from-orange-500/15 to-pink-500/10 border border-orange-400/35 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <div className="text-xs font-bold text-white flex items-center gap-1.5">
+                    <div className="text-sm font- text-white flex items-center gap-1.5">
                       <Target className="w-3.5 h-3.5 text-orange-400" />
                       10-Shot Focus Drill per Stage
                     </div>
-                    <div className="text-[11px] text-slate-300">
+                    <div className="text-xs text-slate-300">
                       10 varied layouts for one exact stage — built for muscle memory
                     </div>
                   </div>
@@ -248,7 +276,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                       onStartQuiz();
                       onClose();
                     }}
-                    className="shrink-0 px-2.5 py-1.5 rounded-lg bg-violet-500 hover:bg-violet-400 text-white text-[11px] font-bold shadow transition"
+                    className="shrink-0 px-2.5 py-2 rounded-lg bg-violet-500 hover:bg-violet-400 text-white text-xs font-bold shadow transition"
                   >
                     Stage Quiz
                   </button>
@@ -272,7 +300,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                               : 'bg-slate-950/75 border-orange-500/30 hover:border-orange-400/70 text-slate-200'
                       }`}
                     >
-                      <div className="flex items-center justify-between text-[10px] font-bold">
+                      <div className="flex items-center justify-between text-xs font-bold">
                         <span
                           className={
                             m.targetZone === 'contact'
@@ -288,7 +316,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                           {m.angleRangeLabel}
                         </span>
                       </div>
-                      <div className="text-[11px] font-semibold text-white mt-0.5">
+                      <div className="text-xs font-semibold text-white mt-0.5">
                         {m.cuePositionLabel} · 10× Drill
                       </div>
                     </button>
@@ -300,11 +328,11 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
               <div className="p-3.5 rounded-xl bg-gradient-to-br from-emerald-500/15 to-sky-500/10 border border-emerald-400/35 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <div>
-                    <div className="text-xs font-bold text-white flex items-center gap-1.5">
+                    <div className="text-sm font- text-white flex items-center gap-1.5">
                       <Shuffle className="w-3.5 h-3.5 text-emerald-400" />
                       Random Angle Trainer (Key N)
                     </div>
-                    <div className="text-[11px] text-slate-300">
+                    <div className="text-xs text-slate-300">
                       Fresh layouts + 9-ball leave zone every time
                     </div>
                   </div>
@@ -315,7 +343,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                       key={f}
                       type="button"
                       onClick={() => onChangeRandomFilter(f)}
-                      className={`px-2 py-1 rounded-lg text-[10px] font-semibold border transition ${
+                      className={`px-2 py-1 rounded-lg text-xs font-semibold border transition ${
                         randomFilter === f
                           ? 'bg-emerald-400 text-slate-950 border-emerald-300'
                           : 'bg-slate-950/70 text-slate-300 border-slate-700 hover:border-slate-500'
@@ -331,7 +359,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                     onGenerateRandomShot(randomFilter);
                     onClose();
                   }}
-                  className="w-full py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-extrabold flex items-center justify-center gap-1.5 shadow transition"
+                  className="w-full py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-sm font- flex items-center justify-center gap-1.5 shadow transition"
                 >
                   <Shuffle className="w-3.5 h-3.5" /> Generate Random Shot
                 </button>
@@ -345,14 +373,14 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                     onLoadFullRack();
                     onClose();
                   }}
-                  className="py-2 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 text-xs font-semibold transition"
+                  className="py-2 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 text-sm font- transition"
                 >
                   Rack Full 9-Ball
                 </button>
                 <button
                   type="button"
                   onClick={handleShare}
-                  className="py-2 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition"
+                  className="py-2 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-200 text-sm font- flex items-center justify-center gap-1.5 transition"
                 >
                   {copiedLink ? (
                     <>
@@ -368,7 +396,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
 
               {/* Save Current Shot */}
               <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2">
-                <div className="text-xs font-semibold text-slate-200">
+                <div className="text-sm font- text-slate-200">
                   Save current layout as custom drill
                 </div>
                 <div className="flex gap-2">
@@ -383,7 +411,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                     type="button"
                     onClick={handleSaveShot}
                     disabled={!newShotName.trim()}
-                    className="px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 disabled:opacity-40 text-slate-950 text-xs font-bold flex items-center gap-1"
+                    className="px-3 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 disabled:opacity-40 text-slate-950 text-sm font- flex items-center gap-1"
                   >
                     <Plus className="w-3.5 h-3.5" /> Save
                   </button>
@@ -393,7 +421,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
               {/* Custom Drills */}
               {customDrills.length > 0 && (
                 <div className="space-y-2">
-                  <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                     Your Saved Shots
                   </h3>
                   {customDrills.map((d) => (
@@ -410,8 +438,8 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                       }}
                     >
                       <div>
-                        <div className="text-xs font-semibold text-white">{d.name}</div>
-                        <div className="text-[11px] text-slate-400">
+                        <div className="text-sm font- text-white">{d.name}</div>
+                        <div className="text-xs text-slate-400">
                           {d.balls.length} balls · {POCKET_DISPLAY_LABELS[d.targetPocketId]}
                         </div>
                       </div>
@@ -432,7 +460,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
 
               {/* Built-in 9-Ball Drills */}
               <div className="space-y-2">
-                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                   9-Ball Training Drills
                 </h3>
                 {builtinDrills.map((d) => (
@@ -450,9 +478,9 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1">
-                      <span className="text-xs font-semibold text-white">{d.name}</span>
+                      <span className="text-sm font- text-white">{d.name}</span>
                       <span
-                        className={`text-[10px] px-1.5 py-0.5 rounded-md font-medium ${
+                        className={`text-xs px-1.5 py-0.5 rounded-md font-medium ${
                           d.difficulty === 'Easy'
                             ? 'bg-emerald-500/20 text-emerald-300'
                             : d.difficulty === 'Medium'
@@ -463,7 +491,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                         {d.difficulty}
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-400 leading-relaxed">
+                    <p className="text-xs text-slate-400 leading-relaxed">
                       {d.description}
                     </p>
                   </button>
@@ -476,7 +504,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
           {tab === 'table' && (
             <>
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-slate-300">Table Size</label>
+                <label className="text-sm font- text-slate-300">Table Size</label>
                 <div className="grid grid-cols-2 gap-2">
                   {(['7ft', '9ft'] as TableSize[]).map((s) => (
                     <button
@@ -489,8 +517,8 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                           : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
                       }`}
                     >
-                      <div className="text-xs font-bold">{TABLE_SPECS[s].shortLabel}</div>
-                      <div className="text-[10px] opacity-80 mt-0.5">
+                      <div className="text-sm font-">{TABLE_SPECS[s].shortLabel}</div>
+                      <div className="text-xs opacity-80 mt-0.5">
                         {s === '7ft' ? '198 × 99 cm (Barbox)' : '254 × 127 cm (Tournament)'}
                       </div>
                     </button>
@@ -499,7 +527,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
               </div>
 
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-slate-300">
+                <label className="text-sm font- text-slate-300">
                   Pocket Cut
                 </label>
                 <div className="grid grid-cols-3 gap-1.5">
@@ -514,14 +542,14 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                           : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
                       }`}
                     >
-                      <div className="text-xs font-bold">
+                      <div className="text-sm font-">
                         {p === 'standard'
                           ? '4.75″'
                           : p === 'brunswick'
                             ? '4.5″'
                             : '4.25″'}
                       </div>
-                      <div className="text-[10px] opacity-80 mt-0.5 leading-tight">
+                      <div className="text-xs opacity-80 mt-0.5 leading-tight">
                         {p === 'standard'
                           ? 'League'
                           : p === 'brunswick'
@@ -531,7 +559,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                     </button>
                   ))}
                 </div>
-                <p className="text-[10px] text-slate-400">
+                <p className="text-xs text-slate-400">
                   {POCKET_SPECS[pocketDifficulty].label} · Ball Ø 57.15 mm
                 </p>
               </div>
@@ -540,10 +568,10 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
               <div className="p-3.5 rounded-xl bg-slate-900 border border-slate-800 space-y-3">
                 <div className="flex items-center justify-between">
                   <div>
-                    <div className="text-xs font-semibold text-white">
+                    <div className="text-sm font- text-white">
                       Free Ball Placement
                     </div>
-                    <div className="text-[11px] text-slate-400">
+                    <div className="text-xs text-slate-400">
                       Enables drag-and-drop for all balls in Top-Down / 3D view.
                     </div>
                   </div>
@@ -553,7 +581,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                       onToggleEditMode();
                       onClose();
                     }}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
+                    className={`px-3 py-2 rounded-lg text-sm font- ${
                       editMode
                         ? 'bg-amber-500 text-slate-950'
                         : 'bg-sky-500 text-slate-950'
@@ -564,7 +592,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                 </div>
 
                 <div>
-                  <div className="text-[11px] text-slate-400 mb-2">
+                  <div className="text-xs text-slate-400 mb-2">
                     Object balls on table (toggle 1–9):
                   </div>
                   <div className="grid grid-cols-5 gap-1.5">
@@ -576,7 +604,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                           key={id}
                           type="button"
                           onClick={() => onToggleBallOnTable(id)}
-                          className={`py-1.5 rounded-lg border text-xs font-bold flex items-center justify-center gap-1 transition ${
+                          className={`py-2 rounded-lg border text-sm font- flex items-center justify-center gap-1 transition ${
                             active
                               ? 'bg-slate-800 border-sky-400/70 text-white'
                               : 'bg-slate-950 border-slate-800 text-slate-500 opacity-60'
@@ -602,10 +630,10 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
               {/* Aiming System (SVB / Edge of Shaft vs. Ghost Ball) */}
               <div className="p-3.5 rounded-xl bg-gradient-to-br from-orange-500/15 via-slate-900 to-pink-500/10 border border-orange-400/35 space-y-2.5">
                 <div>
-                  <div className="text-xs font-bold text-white">
+                  <div className="text-sm font- text-white">
                     Aiming System (Default Overlay)
                   </div>
-                  <div className="text-[10px] text-slate-300 mt-0.5">
+                  <div className="text-xs text-slate-300 mt-0.5">
                     Cyan dot = Contact Point · Orange = Ferrule Edge · Pink (&gt;39°) = Cue Ball Edge.
                   </div>
                 </div>
@@ -627,14 +655,14 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                           : 'bg-slate-950/80 border-slate-800 text-slate-400 hover:text-slate-200'
                       }`}
                     >
-                      <div className="text-[11px] font-bold">{opt.label}</div>
-                      <div className="text-[9px] opacity-80">{opt.sub}</div>
+                      <div className="text-xs font-bold">{opt.label}</div>
+                      <div className="text-xs opacity-80">{opt.sub}</div>
                     </button>
                   ))}
                 </div>
 
                 {/* Calibrated 6-Stage Gapless SVB Cheat-Sheet for active shaft */}
-                <div className="rounded-lg bg-slate-950/80 border border-slate-800 p-2.5 space-y-1 text-[10px]">
+                <div className="rounded-lg bg-slate-950/80 border border-slate-800 p-2.5 space-y-1 text-xs">
                   <div className="font-semibold text-orange-300">
                     Your 6 Gapless Stages ({SHAFT_SPECS[profile.shaftType].shortLabel} ·{' '}
                     {(SHAFT_SPECS[profile.shaftType].tipDiameter * 1000).toFixed(0)} mm):
@@ -659,7 +687,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
               {/* Body Height */}
               <div className="p-3.5 rounded-xl bg-slate-900 border border-slate-800 space-y-2.5">
                 <div className="flex justify-between items-baseline">
-                  <span className="text-xs font-semibold text-white">Player Height</span>
+                  <span className="text-sm font- text-white">Player Height</span>
                   <span className="text-sm font-mono font-bold text-sky-300">
                     {profile.heightCm} cm
                   </span>
@@ -673,7 +701,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                   onChange={(e) => onUpdateProfile({ heightCm: Number(e.target.value) })}
                   className="w-full"
                 />
-                <div className="text-[11px] text-slate-400 flex justify-between">
+                <div className="text-xs text-slate-400 flex justify-between">
                   <span>Standing eye height: ~{standingEyeFromFloorCm} cm</span>
                   <span>Above cloth: +{standingEyeFromSlateCm} cm</span>
                 </div>
@@ -681,7 +709,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
 
               {/* Stance Height Presets & Sliders */}
               <div className="p-3.5 rounded-xl bg-slate-900 border border-slate-800 space-y-3">
-                <div className="text-xs font-semibold text-white">
+                <div className="text-sm font- text-white">
                   Shooting Stance (Cue View)
                 </div>
                 <div className="grid grid-cols-3 gap-1.5">
@@ -696,7 +724,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                           eyeDistanceBehindCueBallCm: STANCE_PRESETS[preset].eyeDistCm,
                         })
                       }
-                      className={`py-1.5 px-2 rounded-lg text-[11px] font-medium border transition ${
+                      className={`py-1.5 px-2 rounded-lg text-xs font-medium border transition ${
                         profile.stancePreset === preset
                           ? 'bg-sky-500/20 border-sky-400 text-sky-200'
                           : 'bg-slate-950 border-slate-800 text-slate-400'
@@ -708,7 +736,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                 </div>
 
                 <div className="space-y-1">
-                  <div className="flex justify-between text-[11px] text-slate-300">
+                  <div className="flex justify-between text-xs text-slate-300">
                     <span>Eye height above cue</span>
                     <span className="font-mono text-sky-300">
                       {profile.eyeHeightAboveCueCm} cm
@@ -731,7 +759,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                 </div>
 
                 <div className="space-y-1">
-                  <div className="flex justify-between text-[11px] text-slate-300">
+                  <div className="flex justify-between text-xs text-slate-300">
                     <span>Head distance behind cue ball</span>
                     <span className="font-mono text-sky-300">
                       {profile.eyeDistanceBehindCueBallCm} cm
@@ -754,7 +782,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                 </div>
 
                 <div className="space-y-1">
-                  <div className="flex justify-between text-[11px] text-slate-300">
+                  <div className="flex justify-between text-xs text-slate-300">
                     <span>Field of View (FOV)</span>
                     <span className="font-mono text-sky-300">{profile.fovDeg}°</span>
                   </div>
@@ -770,7 +798,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                 </div>
 
                 <div className="space-y-1">
-                  <div className="flex justify-between text-[11px] text-slate-300">
+                  <div className="flex justify-between text-xs text-slate-300">
                     <span>Lateral eye offset (Parallax test)</span>
                     <span className="font-mono text-amber-300">
                       {profile.eyeLateralOffsetMm > 0 ? '+' : ''}
@@ -793,7 +821,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
 
               {/* Shaft Type */}
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-slate-300">
+                <label className="text-sm font- text-slate-300">
                   Cue Shaft (Deflection / Squirt)
                 </label>
                 <div className="grid grid-cols-2 gap-2">
@@ -808,8 +836,8 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                           : 'bg-slate-900 border-slate-800 text-slate-400'
                       }`}
                     >
-                      <div className="text-xs font-bold">{SHAFT_SPECS[st].shortLabel}</div>
-                      <div className="text-[10px] opacity-80 mt-0.5">
+                      <div className="text-sm font-">{SHAFT_SPECS[st].shortLabel}</div>
+                      <div className="text-xs opacity-80 mt-0.5">
                         {st === 'wood'
                           ? '13 mm Maple · Pro Taper'
                           : '12 mm Carbon · Low Deflection'}
@@ -821,7 +849,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
 
               {/* Realism & Training Toggles */}
               <div className="p-3.5 rounded-xl bg-slate-900 border border-slate-800 space-y-2.5">
-                <div className="text-xs font-semibold text-white">
+                <div className="text-sm font- text-white">
                   Physics, Visuals &amp; Audio
                 </div>
                 {(
@@ -874,7 +902,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                   >
                     <div>
                       <div className="text-xs text-slate-200">{label}</div>
-                      <div className="text-[10px] text-slate-400">{sub}</div>
+                      <div className="text-xs text-slate-400">{sub}</div>
                     </div>
                     <input
                       type="checkbox"
@@ -894,25 +922,25 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
               <div className="grid grid-cols-3 gap-2">
                 <div className="p-3 rounded-xl bg-slate-900 border border-slate-800 text-center">
                   <div className="text-lg font-bold text-emerald-400">{potRate}%</div>
-                  <div className="text-[10px] text-slate-400">
+                  <div className="text-xs text-slate-400">
                     Potted ({stats.pottedShots}/{stats.totalShots})
                   </div>
                 </div>
                 <div className="p-3 rounded-xl bg-slate-900 border border-slate-800 text-center">
                   <div className="text-lg font-bold text-sky-300">{avgBlindError}°</div>
-                  <div className="text-[10px] text-slate-400">
+                  <div className="text-xs text-slate-400">
                     Avg Blind Error ({stats.blindAttempts})
                   </div>
                 </div>
                 <div className="p-3 rounded-xl bg-slate-900 border border-slate-800 text-center">
                   <div className="text-lg font-bold text-amber-300">{stats.bestStreak}</div>
-                  <div className="text-[10px] text-slate-400">Best Streak</div>
+                  <div className="text-xs text-slate-400">Best Streak</div>
                 </div>
               </div>
 
               {/* Breakdown by cut angle */}
               <div className="p-3.5 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
-                <div className="text-xs font-semibold text-white">
+                <div className="text-sm font- text-white">
                   Pot Rate by Cut Angle
                 </div>
                 {(
@@ -927,7 +955,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                   const pct = s.attempts > 0 ? Math.round((s.potted / s.attempts) * 100) : 0;
                   return (
                     <div key={bucket} className="space-y-1">
-                      <div className="flex justify-between text-[11px] text-slate-300">
+                      <div className="flex justify-between text-xs text-slate-300">
                         <span>{label}</span>
                         <span className="font-mono text-slate-400">
                           {s.potted}/{s.attempts} ({pct}%)
@@ -945,7 +973,7 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                 <button
                   type="button"
                   onClick={onResetStats}
-                  className="mt-2 text-[11px] text-rose-400 hover:text-rose-300"
+                  className="mt-2 text-xs text-rose-400 hover:text-rose-300"
                 >
                   Reset Stats
                 </button>
@@ -954,10 +982,10 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
               {/* Free MacBook <-> Smartphone Sync via Backup JSON */}
               <div className="p-3.5 rounded-xl bg-slate-900 border border-slate-800 space-y-2.5">
                 <div>
-                  <div className="text-xs font-semibold text-white">
+                  <div className="text-sm font- text-white">
                     MacBook ↔ Smartphone Sync (100% Free)
                   </div>
-                  <div className="text-[11px] text-slate-400">
+                  <div className="text-xs text-slate-400">
                     Transfer your profile, saved shots &amp; stats via clipboard between devices.
                   </div>
                 </div>
@@ -983,10 +1011,10 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                   value={backupText}
                   onChange={(e) => setBackupText(e.target.value)}
                   placeholder="Paste exported sync JSON here..."
-                  className="w-full rounded-lg bg-slate-950 border border-slate-800 p-2 text-[10px] font-mono text-slate-300 focus:outline-none focus:border-sky-400"
+                  className="w-full rounded-lg bg-slate-950 border border-slate-800 p-2 text-xs font-mono text-slate-300 focus:outline-none focus:border-sky-400"
                 />
                 {backupStatus && (
-                  <div className="text-[11px] text-emerald-300 flex items-center gap-1">
+                  <div className="text-xs text-emerald-300 flex items-center gap-1">
                     <Download className="w-3 h-3" /> {backupStatus}
                   </div>
                 )}

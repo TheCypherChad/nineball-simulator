@@ -4,6 +4,7 @@ import {
   CircleDot,
   Compass,
   Crosshair,
+  DraftingCompass,
   Eye,
   FlipHorizontal2,
   LayoutGrid,
@@ -15,7 +16,6 @@ import {
   Rewind,
   RotateCcw,
   Shuffle,
-  SlidersHorizontal,
   Sparkles,
   User,
   Volume2,
@@ -1809,7 +1809,7 @@ export function App() {
               title="Interactive 0°–55° Cut-Angle Slider + Left/Right Mirror"
               aria-label="Angle Lab"
             >
-              <SlidersHorizontal className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+              <DraftingCompass className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
               <span className="hidden sm:inline">Angle Lab</span>
             </button>
 
@@ -2265,9 +2265,72 @@ export function App() {
 
         {/* INTERACTIVE CUT-ANGLE LAB (0°–55° Live Sweep + L/R Mirror + Any Corner!) */}
         {angleLabOpen && !editMode && trainingMode !== 'quiz' && (
-          <div className="flex justify-center">
-            <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 px-3 py-1.5 rounded-2xl sm:rounded-full bg-slate-950/90 border border-orange-400/45 backdrop-blur-xl shadow-2xl text-[11px] max-w-[95vw]">
-              <span className="font-bold text-orange-300">Angle Lab</span>
+          <div className="flex justify-center w-full">
+            {/* MOBILE (<sm): Full-width 2-Row Card (Row 1: Wide Slider + Degree Badge + Cut Mirror, Row 2: 4-Col Pocket Grid) */}
+            <div className="pointer-events-auto sm:hidden w-full px-3 py-2.5 rounded-2xl bg-slate-950/90 border border-orange-400/50 backdrop-blur-xl shadow-2xl flex flex-col gap-2">
+              <div className="flex items-center gap-2">
+                <input
+                  type="range"
+                  min={0}
+                  max={55}
+                  step={1}
+                  value={angleLabDeg}
+                  onChange={(e) => {
+                    const nextDeg = Number(e.target.value);
+                    setAngleLabDeg(nextDeg);
+                    applyAngleLab(angleLabCorner, nextDeg, angleLabSide);
+                  }}
+                  className="flex-1 min-w-0 accent-orange-400"
+                  title="Slide smoothly from 0° to 55° to watch all 6 stages transition live"
+                />
+                <span className="px-2.5 py-1 rounded-full bg-orange-500/20 border border-orange-400/50 font-mono text-sm font-extrabold text-orange-100 leading-none shrink-0 min-w-[46px] text-center">
+                  {angleLabDeg}°
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextSide = angleLabSide === 'left' ? 'right' : 'left';
+                    setAngleLabSide(nextSide);
+                    applyAngleLab(angleLabCorner, angleLabDeg, nextSide);
+                  }}
+                  className="h-8 flex items-center gap-1.5 px-2.5 rounded-full bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/50 text-sky-100 text-xs font-bold shrink-0 transition"
+                  title="Mirror Left Cut ↔ Right Cut instantly"
+                >
+                  <FlipHorizontal2 className="w-3.5 h-3.5" />
+                  <span>{angleLabSide === 'left' ? 'Left Cut' : 'Right Cut'}</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-4 gap-1">
+                {CORNER_POCKET_META.map((c) => {
+                  const mobileLabel = c.shortLabel
+                    .replace('Foot-Left', 'Foot-L')
+                    .replace('Foot-Right', 'Foot-R')
+                    .replace('Head-Left', 'Head-L')
+                    .replace('Head-Right', 'Head-R');
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => {
+                        setAngleLabCorner(c.id);
+                        applyAngleLab(c.id, angleLabDeg, angleLabSide);
+                      }}
+                      className={`h-8 px-1 rounded-xl border text-xs font-bold transition truncate ${
+                        angleLabCorner === c.id
+                          ? 'bg-orange-400 border-orange-300 text-slate-950 shadow-sm'
+                          : 'bg-slate-900/90 border-slate-700/80 text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      {mobileLabel}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* DESKTOP (sm+): Clean 1-Row Pill */}
+            <div className="pointer-events-auto hidden sm:flex flex-wrap items-center justify-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-950/90 border border-orange-400/45 backdrop-blur-xl shadow-2xl text-xs max-w-[95vw]">
               <input
                 type="range"
                 min={0}
@@ -2279,10 +2342,10 @@ export function App() {
                   setAngleLabDeg(nextDeg);
                   applyAngleLab(angleLabCorner, nextDeg, angleLabSide);
                 }}
-                className="w-28 sm:w-44 accent-orange-400"
+                className="w-48 accent-orange-400"
                 title="Slide smoothly from 0° to 55° to watch all 6 stages transition live"
               />
-              <span className="font-mono font-bold text-white w-8 text-right">
+              <span className="px-2 py-0.5 rounded-full bg-orange-500/20 border border-orange-400/45 font-mono font-extrabold text-orange-100 w-11 text-center">
                 {angleLabDeg}°
               </span>
               <button
@@ -2292,10 +2355,10 @@ export function App() {
                   setAngleLabSide(nextSide);
                   applyAngleLab(angleLabCorner, angleLabDeg, nextSide);
                 }}
-                className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/50 text-sky-200 font-bold transition"
+                className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/50 text-sky-200 font-bold transition"
                 title="Mirror Left Cut ↔ Right Cut instantly"
               >
-                <FlipHorizontal2 className="w-3 h-3" />
+                <FlipHorizontal2 className="w-3.5 h-3.5" />
                 <span>{angleLabSide === 'left' ? 'Left Cut' : 'Right Cut'}</span>
               </button>
               <div className="flex items-center rounded-full bg-slate-900 border border-slate-700 p-0.5">
@@ -2307,7 +2370,7 @@ export function App() {
                       setAngleLabCorner(c.id);
                       applyAngleLab(c.id, angleLabDeg, angleLabSide);
                     }}
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold transition ${
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-bold transition ${
                       angleLabCorner === c.id
                         ? 'bg-orange-400 text-slate-950'
                         : 'text-slate-400 hover:text-white'
@@ -2317,14 +2380,6 @@ export function App() {
                   </button>
                 ))}
               </div>
-              <button
-                type="button"
-                onClick={() => setAngleLabOpen(false)}
-                className="px-1.5 py-0.5 rounded-full text-slate-400 hover:text-white font-bold"
-                title="Close Angle Lab"
-              >
-                ×
-              </button>
             </div>
           </div>
         )}

@@ -1,10 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowDownToLine,
-  ArrowUpFromLine,
   Crosshair,
-  Eye,
-  EyeOff,
   FlipHorizontal2,
   Menu,
   Move,
@@ -24,7 +20,6 @@ import {
   BALL_RADIUS,
   CameraMode,
   PlayerProfile,
-  SHAFT_SPECS,
   TableSize,
   TrainingMode,
 } from './physics/constants';
@@ -1766,7 +1761,7 @@ export function App() {
                 [
                   { id: 'queue', label: 'Cue', key: '1' },
                   { id: 'standing', label: `${profile.heightCm}cm`, key: '2' },
-                  { id: 'contact', label: 'Contact', key: '5' },
+                  { id: 'contact', label: 'Contact Point', key: '5' },
                   { id: 'topdown', label: 'Top', key: '3' },
                   { id: 'pocket', label: 'Pocket', key: '4' },
                 ] as const
@@ -1804,7 +1799,10 @@ export function App() {
         {/* LIVE AIMING TELEMETRY PILL (Compact 2-Part Badge + 3-Point Bar!) */}
         {!hideTelemetry && aimAnalysis && !editMode && (
           <div className="flex justify-center">
-            <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-x-2 gap-y-1 px-3 py-1.5 rounded-2xl sm:rounded-full bg-slate-950/85 border border-slate-700/75 backdrop-blur-md shadow-xl text-xs max-w-full">
+            <div
+              className="pointer-events-auto flex flex-wrap items-center justify-center gap-x-2 gap-y-1 px-3 py-1.5 rounded-2xl sm:rounded-full bg-slate-950/85 border border-slate-700/75 backdrop-blur-md shadow-xl text-xs max-w-full"
+              title={activeEdgeInfo?.detail || activeTip}
+            >
               <span className="font-mono font-bold text-slate-100">
                 {aimAnalysis.fraction.cutAngleDeg.toFixed(1)}°
               </span>
@@ -1879,16 +1877,14 @@ export function App() {
               {Math.abs(aimAnalysis.throwShiftDeg) >= 0.35 && (
                 <>
                   <span className="hidden sm:inline text-slate-600">·</span>
-                  <button
-                    type="button"
-                    onClick={() => handleSnapToGhost(true)}
-                    className="hidden sm:flex text-amber-300 hover:text-amber-200 font-medium items-center gap-1"
-                    title="Click to align to throw/squirt-compensated line"
+                  <span
+                    className="hidden sm:flex text-amber-300/90 font-medium items-center gap-0.5"
+                    title="Throw & deflection shift included in Align"
                   >
                     <Sparkles className="w-3 h-3" />
                     {aimAnalysis.throwShiftDeg > 0 ? '+' : ''}
                     {aimAnalysis.throwShiftDeg.toFixed(1)}°
-                  </button>
+                  </span>
                 </>
               )}
 
@@ -1896,6 +1892,20 @@ export function App() {
                 (trainingMode === 'quiz' && quizGuess !== null)) && (
                 <div className="flex items-center gap-1 ml-0.5">
                   <div className="flex items-center rounded-full bg-slate-900/90 border border-slate-700/80 p-0.5">
+                    {trainingMode === 'learn' && (
+                      <button
+                        type="button"
+                        onClick={() => setShowGhostBall(false)}
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold transition ${
+                          !showGhostBall
+                            ? 'bg-slate-600 text-white'
+                            : 'text-slate-400 hover:text-white'
+                        }`}
+                        title="Hide all aiming guides on the table (Key G)"
+                      >
+                        Off
+                      </button>
+                    )}
                     {(
                       [
                         { id: 'svb', label: 'SVB' },
@@ -1906,9 +1916,12 @@ export function App() {
                       <button
                         key={opt.id}
                         type="button"
-                        onClick={() => handleUpdateProfile({ aimingSystem: opt.id })}
+                        onClick={() => {
+                          setShowGhostBall(true);
+                          handleUpdateProfile({ aimingSystem: opt.id });
+                        }}
                         className={`px-2 py-0.5 rounded-full text-[10px] font-bold transition ${
-                          activeAimSys === opt.id
+                          showGhostBall && activeAimSys === opt.id
                             ? opt.id === 'ghost'
                               ? 'bg-sky-400 text-slate-950'
                               : 'bg-orange-400 text-slate-950'
@@ -2153,54 +2166,6 @@ export function App() {
         </div>
       )}
 
-      {/* PRE-SHOT TRANSITION BUTTON (Standing / Contact-Point <-> Queue-View!) */}
-      {!editMode &&
-        (cameraMode === 'standing' ||
-          cameraMode === 'contact' ||
-          cameraMode === 'queue') && (
-          <div
-            className={`absolute left-2.5 sm:left-4 z-20 flex flex-col gap-1.5 transition-all ${
-              trainingMode === 'quiz' && quizGuess === null
-                ? 'bottom-48 sm:bottom-36'
-                : 'bottom-28 sm:bottom-24'
-            }`}
-          >
-            {cameraMode === 'queue' ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setCameraMode('contact')}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-950/80 hover:bg-slate-900 border border-slate-700/70 backdrop-blur-md text-[11px] font-semibold text-sky-200 shadow-lg transition"
-                  title="Look straight through the object ball contact point toward the pocket (Key 5)"
-                >
-                  <Crosshair className="w-3.5 h-3.5 text-sky-400" />
-                  <span>Check Contact Point</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    sceneRef.current?.resetStandingOrbit();
-                    setCameraMode('standing');
-                  }}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-950/80 hover:bg-slate-900 border border-slate-700/70 backdrop-blur-md text-[11px] font-semibold text-slate-200 shadow-lg transition"
-                >
-                  <ArrowUpFromLine className="w-3.5 h-3.5 text-sky-400" />
-                  <span>Stand Up ({profile.heightCm} cm)</span>
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setCameraMode('queue')}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-sky-500/90 hover:bg-sky-400 text-slate-950 text-xs font-extrabold shadow-xl transition"
-              >
-                <ArrowDownToLine className="w-4 h-4" />
-                <span>Down on Shot</span>
-              </button>
-            )}
-          </div>
-        )}
-
       {/* TACTILE PULL-BACK STROKE CONTROL (Right Edge, Smartphone & Desktop) */}
       {!editMode && !cuePadOpen && (
         <div
@@ -2348,52 +2313,9 @@ export function App() {
           </div>
         )}
 
-        {(activeTip || aimAnalysis) &&
-          !blindEval &&
-          !isSimulating &&
-          trainingMode !== 'quiz' && (
-            <div className="hidden md:block px-3 py-1 rounded-full bg-slate-950/70 border border-slate-800/70 text-[11px] text-slate-300 backdrop-blur-sm max-w-[92vw] truncate">
-            {activeAimSys !== 'ghost' && activeEdgeInfo
-              ? activeEdgeInfo.detail
-              : activeTip}{' '}
-            ·{' '}
-            <span className="text-slate-500">
-              {SHAFT_SPECS[profile.shaftType].shortLabel} · Keys: 1–5 Cameras · Z Zoom · N Random · ←/→ Fine Aim · Space Shoot
-            </span>
-          </div>
-        )}
-
-        <div className="pointer-events-auto w-full max-w-4xl flex flex-wrap items-center justify-between gap-2">
-          {/* Left: Aiming Helper Toggle, Zoom, Edit Balls, Reset, 0.25x Replay */}
+        <div className="pointer-events-auto w-full max-w-5xl flex flex-wrap items-center justify-between gap-2">
+          {/* Left: Zoom, Place Balls, Reset, 0.25x Replay */}
           <div className="flex items-center gap-1.5">
-            {trainingMode === 'learn' && (
-              <button
-                type="button"
-                onClick={() => setShowGhostBall((v) => !v)}
-                className={`p-2 sm:px-3 sm:py-2 rounded-full border backdrop-blur-md text-xs font-semibold flex items-center gap-1.5 shadow-lg transition ${
-                  showGhostBall
-                    ? activeAimSys === 'ghost'
-                      ? 'bg-sky-500/20 border-sky-400/60 text-sky-200'
-                      : 'bg-orange-500/20 border-orange-400/60 text-orange-200'
-                    : 'bg-slate-950/80 border-slate-700/70 text-slate-400'
-                }`}
-                title="Toggle aiming guides (SVB / Ghost Ball) (Key G)"
-              >
-                {showGhostBall ? (
-                  <Eye className="w-4 h-4" />
-                ) : (
-                  <EyeOff className="w-4 h-4" />
-                )}
-                <span className="hidden sm:inline">
-                  {activeAimSys === 'svb'
-                    ? 'SVB'
-                    : activeAimSys === 'both'
-                      ? 'Guides'
-                      : 'Ghost'}
-                </span>
-              </button>
-            )}
-
             <button
               type="button"
               onClick={() => setAimZoom((v) => !v)}

@@ -129,13 +129,13 @@ export function getStageLabelsForDirection(
       return {
         targetLabel: 'Contact Point',
         ferruleLabel: 'Center',
-        compactLabel: 'Center → Contact Pt',
+        compactLabel: 'Center → Contact Point',
       };
     case 2:
       return {
         targetLabel: 'Contact Point',
         ferruleLabel: insideSide,
-        compactLabel: `${insideSide} → Contact Pt`,
+        compactLabel: `${insideSide} → Contact Point`,
       };
     case 3:
       return {
@@ -303,7 +303,7 @@ export function computeSvbShaftAim(
       cuePosition: 'center',
       ferruleSide: 'center',
       cuePositionLabel: 'Center',
-      compactCue: 'Center → Contact Pt',
+      compactCue: 'Center → Contact Point',
       referenceEdge: 'center',
       referenceOffsetM: 0,
       usesCueBallEdge: false,
@@ -346,7 +346,7 @@ export function computeSvbShaftAim(
     cuePosition = 'inside';
     ferruleSide = insideSign > 0 ? 'right' : 'left';
     cuePositionLabel = insideSideLabel;
-    compactCue = `${insideSideLabel} → Contact Pt`;
+    compactCue = `${insideSideLabel} → Contact Point`;
     referenceEdge = insideSign > 0 ? 'shaft-right' : 'shaft-left';
     referenceOffsetM = insideSign * halfTip;
     shortCue = `Stage 2: ${insideWord} Edge → Contact Point`;

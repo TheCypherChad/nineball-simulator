@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ChevronDown,
   Compass,
   Crosshair,
   FlipHorizontal2,
@@ -128,6 +129,7 @@ export function App() {
   const lastQuizSideRef = useRef<'left' | 'right'>('right');
   const [aimZoom, setAimZoom] = useState(false);
   const [svbMapOpen, setSvbMapOpen] = useState(false);
+  const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const [angleLabOpen, setAngleLabOpen] = useState(false);
   const [angleLabDeg, setAngleLabDeg] = useState(28);
   const [angleLabCorner, setAngleLabCorner] = useState<CornerPocketId>('TR');
@@ -1654,7 +1656,82 @@ export function App() {
         <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
           {/* Left: Mode Switcher + Table Badge + Random Shot + Sound */}
           <div className="pointer-events-auto flex items-center gap-1.5 flex-wrap">
-            <div className="flex items-center rounded-full bg-slate-950/80 border border-slate-700/70 backdrop-blur-md p-0.5 shadow-lg">
+            {/* Mobile (<sm): compact Mode Dropdown */}
+            <div className="relative sm:hidden">
+              <button
+                type="button"
+                onClick={() => setModeMenuOpen((v) => !v)}
+                className={`flex items-center gap-1 px-2.5 py-1.5 rounded-full border backdrop-blur-md text-[11px] font-bold shadow-lg transition ${
+                  trainingMode === 'blind'
+                    ? 'bg-amber-400 border-amber-300 text-slate-950'
+                    : trainingMode === 'guided'
+                      ? 'bg-orange-400 border-orange-300 text-slate-950'
+                      : trainingMode === 'quiz'
+                        ? 'bg-violet-400 border-violet-300 text-slate-950'
+                        : 'bg-sky-400 border-sky-300 text-slate-950'
+                }`}
+                aria-expanded={modeMenuOpen}
+                aria-haspopup="listbox"
+              >
+                <span>
+                  {trainingMode === 'learn'
+                    ? 'Learn'
+                    : trainingMode === 'guided'
+                      ? 'Guided'
+                      : trainingMode === 'blind'
+                        ? 'Blind'
+                        : trainingMode === 'quiz'
+                          ? 'Quiz'
+                          : 'Free'}
+                </span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform ${modeMenuOpen ? 'rotate-180' : ''}`}
+                />
+              </button>
+
+              {modeMenuOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-30"
+                    onClick={() => setModeMenuOpen(false)}
+                  />
+                  <div className="absolute left-0 top-full mt-1.5 z-40 w-44 rounded-2xl bg-slate-950/95 border border-slate-700/80 backdrop-blur-xl shadow-2xl p-1 flex flex-col gap-0.5">
+                    {(
+                      [
+                        { id: 'learn', label: 'Learn', hint: 'Full visual guides', dot: 'bg-sky-400' },
+                        { id: 'guided', label: 'Guided', hint: 'HUD only, aim yourself', dot: 'bg-orange-400' },
+                        { id: 'blind', label: 'Blind', hint: 'No guides until Check', dot: 'bg-amber-400' },
+                        { id: 'quiz', label: 'Quiz', hint: 'Guess the SVB stage', dot: 'bg-violet-400' },
+                        { id: 'free', label: 'Free', hint: 'Clean table, no HUD', dot: 'bg-sky-300' },
+                      ] as const
+                    ).map(({ id, label, hint, dot }) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => {
+                          handleSwitchMode(id);
+                          setModeMenuOpen(false);
+                        }}
+                        className={`flex items-center gap-2 px-2.5 py-2 rounded-xl text-left transition ${
+                          trainingMode === id
+                            ? 'bg-slate-800/95 text-white'
+                            : 'text-slate-300 hover:bg-slate-900 hover:text-white'
+                        }`}
+                      >
+                        <span className={`w-2 h-2 rounded-full shrink-0 ${dot}`} />
+                        <div className="leading-tight">
+                          <div className="text-xs font-bold">{label}</div>
+                          <div className="text-[10px] text-slate-400">{hint}</div>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Desktop (sm+): inline Mode Pills */}
+            <div className="hidden sm:flex items-center rounded-full bg-slate-950/80 border border-slate-700/70 backdrop-blur-md p-0.5 shadow-lg">
               {(
                 [
                   { id: 'learn', label: 'Learn' },
@@ -1668,7 +1745,7 @@ export function App() {
                   key={id}
                   type="button"
                   onClick={() => handleSwitchMode(id)}
-                  className={`px-2 sm:px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-semibold transition ${
+                  className={`px-2.5 py-1 rounded-full text-xs font-semibold transition ${
                     trainingMode === id
                       ? id === 'blind'
                         ? 'bg-amber-400 text-slate-950 shadow'

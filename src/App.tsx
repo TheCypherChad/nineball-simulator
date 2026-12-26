@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Compass,
   Crosshair,
   FlipHorizontal2,
   Menu,
@@ -85,6 +86,7 @@ import { CueBallPad } from './components/CueBallPad';
 import { ControlDrawer } from './components/ControlDrawer';
 import { PullStrokeControl } from './components/PullStrokeControl';
 import { FerruleAimDiagram } from './components/FerruleAimDiagram';
+import { SvbAngleChart } from './components/SvbAngleChart';
 
 interface SavedReplay {
   initialBalls: BallState[];
@@ -126,6 +128,7 @@ export function App() {
   const lastQuizStageRef = useRef<SvbStageNumber | null>(null);
   const lastQuizSideRef = useRef<'left' | 'right'>('right');
   const [aimZoom, setAimZoom] = useState(false);
+  const [svbMapOpen, setSvbMapOpen] = useState(false);
   const [angleLabOpen, setAngleLabOpen] = useState(false);
   const [angleLabDeg, setAngleLabDeg] = useState(28);
   const [angleLabCorner, setAngleLabCorner] = useState<CornerPocketId>('TR');
@@ -1582,6 +1585,8 @@ export function App() {
       else if (e.key === '5') setCameraMode('contact');
       else if (e.key === 'g' || e.key === 'G') setShowGhostBall((v) => !v);
       else if (e.key === 'z' || e.key === 'Z') setAimZoom((v) => !v);
+      else if (e.key === 'm' || e.key === 'M') setSvbMapOpen((v) => !v);
+      else if (e.key === 'Escape') setSvbMapOpen(false);
       else if (e.key === 'r' || e.key === 'R') handleResetShot();
       else if (e.key === 'n' || e.key === 'N') {
         if (trainingMode === 'quiz') handleNextQuizShot();
@@ -1717,6 +1722,20 @@ export function App() {
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Angle Lab</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSvbMapOpen((v) => !v)}
+              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-full border backdrop-blur-md text-[11px] font-bold shadow-lg transition ${
+                svbMapOpen
+                  ? 'bg-cyan-400 border-cyan-300 text-slate-950'
+                  : 'bg-cyan-500/15 hover:bg-cyan-500/30 border-cyan-400/40 text-cyan-200'
+              }`}
+              title="Open visual SVB 6-Stage Angle Map & Cheat Sheet (Key M)"
+            >
+              <Compass className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">SVB Map</span>
             </button>
 
             <button
@@ -2502,6 +2521,25 @@ export function App() {
           setTablePrefs(loadTablePrefs());
           setCustomDrills(loadCustomDrills());
           setStats(loadStats());
+        }}
+      />
+
+      <SvbAngleChart
+        open={svbMapOpen}
+        onClose={() => setSvbMapOpen(false)}
+        currentCutAngleDeg={aimAnalysis?.fraction.cutAngleDeg ?? null}
+        currentCutDirection={aimAnalysis?.fraction.cutDirection ?? 'straight'}
+        currentStage={aimAnalysis?.svb.stage ?? null}
+        onSelectStage={(stage, cutSide, sampleDeg) => {
+          if (trainingMode === 'quiz') setTrainingMode('learn');
+          setAngleLabOpen(true);
+          setAngleLabDeg(sampleDeg);
+          setAngleLabSide(cutSide);
+          applyAngleLab(angleLabCorner, sampleDeg, cutSide);
+          setSvbMapOpen(false);
+          showToast(
+            `Stage ${stage} loaded (${sampleDeg}° · ${cutSide === 'left' ? 'Left Cut' : 'Right Cut'})`
+          );
         }}
       />
     </div>

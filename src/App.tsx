@@ -84,7 +84,6 @@ import { SceneManager } from './scene/SceneManager';
 import { FineAimWheel } from './components/FineAimWheel';
 import { CueBallPad } from './components/CueBallPad';
 import { ControlDrawer } from './components/ControlDrawer';
-import { PullStrokeControl } from './components/PullStrokeControl';
 import { FerruleAimDiagram } from './components/FerruleAimDiagram';
 import { SvbAngleChart } from './components/SvbAngleChart';
 
@@ -182,7 +181,6 @@ export function App() {
   const timeScaleRef = useRef(1.0); // 1.0 normal, 0.25 slow-mo replay!
   const isReplayRunRef = useRef(false);
   const lastReplayRef = useRef<SavedReplay | null>(null);
-  const manualPullbackRef = useRef(0); // 0 .. 0.28 m live pullback from PullStrokeControl
   const shotEventsRef = useRef<ShotEvents | null>(null);
   const sequenceTimerRef = useRef<number | null>(null);
   const nextQuizShotRef = useRef<() => void>(() => {});
@@ -639,7 +637,7 @@ export function App() {
       const rs = renderStateRef.current;
 
       // 1. Animate Cue Stick Stroke (manual pullback OR automatic pullback -> forward strike)
-      let cuePullback = manualPullbackRef.current;
+      let cuePullback = 0;
       const anim = strokeAnimRef.current;
       if (anim.phase === 'pullback') {
         anim.progress += dt * 4.5;
@@ -1760,7 +1758,7 @@ export function App() {
               {(
                 [
                   { id: 'queue', label: 'Cue', key: '1' },
-                  { id: 'standing', label: `${profile.heightCm}cm`, key: '2' },
+                  { id: 'standing', label: 'Stand Up', key: '2' },
                   { id: 'contact', label: 'Contact Point', key: '5' },
                   { id: 'topdown', label: 'Top', key: '3' },
                   { id: 'pocket', label: 'Pocket', key: '4' },
@@ -2163,28 +2161,6 @@ export function App() {
       {toastMsg && (
         <div className="pointer-events-none absolute top-1/2 -translate-y-1/2 left-1/2 -translate-x-1/2 z-30 px-4 py-2 rounded-full bg-slate-950/90 border border-slate-700 text-xs font-semibold text-white shadow-2xl text-center max-w-[88vw]">
           {toastMsg}
-        </div>
-      )}
-
-      {/* TACTILE PULL-BACK STROKE CONTROL (Right Edge, Smartphone & Desktop) */}
-      {!editMode && !cuePadOpen && (
-        <div
-          className={`absolute right-2.5 sm:right-4 z-20 transition-all ${
-            trainingMode === 'quiz' && quizGuess === null
-              ? 'bottom-48 sm:bottom-36'
-              : 'bottom-28 sm:bottom-24'
-          }`}
-        >
-          <PullStrokeControl
-            disabled={isSimulating || editMode}
-            onPullChange={(ratio) => {
-              manualPullbackRef.current = ratio * 0.28;
-            }}
-            onReleaseShoot={(pulledSpeed) => {
-              setShotSpeed(pulledSpeed);
-              fireShotWithSpeed(pulledSpeed, true);
-            }}
-          />
         </div>
       )}
 

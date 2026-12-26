@@ -6,7 +6,6 @@ import {
   Crosshair,
   DraftingCompass,
   Eye,
-  FlipHorizontal2,
   LayoutGrid,
   Menu,
   MoreHorizontal,
@@ -1922,54 +1921,58 @@ export function App() {
                 />
               )}
 
-              {/* Right Column: Top row (Angle+Stage Badge + Overlay Dropdown + Align Icon) & Bottom row (Target Cue) */}
+              {/* Right Column: Top row (Seamless Split-Pill: Angle+Stage + Overlay Dropdown, plus Align Icon) & Bottom row (Target Cue) */}
               <div className="flex-1 min-w-0 flex flex-col justify-between gap-1.5">
-                <div className="flex items-center justify-between gap-1.5">
-                  {/* Unified Angle + Stage Combo Badge */}
-                  <div
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border leading-none shrink-0 ${
-                      activeAimSys !== 'ghost' && activeEdgeInfo
-                        ? activeEdgeInfo.targetZone === 'cueball'
-                          ? 'bg-pink-500/15 border-pink-400/50 text-pink-100'
-                          : activeEdgeInfo.targetZone === 'contact'
-                            ? 'bg-cyan-500/15 border-cyan-400/50 text-cyan-100'
-                            : 'bg-orange-500/15 border-orange-400/50 text-orange-100'
-                        : 'bg-sky-500/15 border-sky-400/45 text-sky-100'
-                    }`}
-                  >
-                    <span className="font-mono font-extrabold text-white text-xs">
-                      {aimAnalysis.fraction.cutAngleDeg.toFixed(1)}°
-                    </span>
-                    {activeAimSys !== 'ghost' && activeEdgeInfo && (
-                      <>
-                        <span className="w-px h-3 bg-white/20" />
-                        <span
-                          className={`text-xs font-extrabold ${
-                            activeEdgeInfo.targetZone === 'cueball'
-                              ? 'text-pink-300'
-                              : activeEdgeInfo.targetZone === 'contact'
-                                ? 'text-cyan-300'
-                                : 'text-orange-300'
-                          }`}
-                        >
-                          S{activeEdgeInfo.stage}
-                        </span>
-                      </>
-                    )}
-                  </div>
+                <div className="flex items-center gap-1.5">
+                  {/* Seamless Split-Pill: Angle+Stage Badge (flex-1) docked directly onto Overlay Dropdown */}
+                  <div className="flex-1 min-w-0 flex items-stretch">
+                    <div
+                      className={`flex-1 min-w-0 h-7 inline-flex items-center justify-center gap-1.5 px-2.5 border leading-none ${
+                        trainingMode === 'learn' ||
+                        (trainingMode === 'quiz' && quizGuess !== null)
+                          ? 'rounded-l-full rounded-r-none border-r-0'
+                          : 'rounded-full'
+                      } ${
+                        activeAimSys !== 'ghost' && activeEdgeInfo
+                          ? activeEdgeInfo.targetZone === 'cueball'
+                            ? 'bg-pink-500/15 border-pink-400/50 text-pink-100'
+                            : activeEdgeInfo.targetZone === 'contact'
+                              ? 'bg-cyan-500/15 border-cyan-400/50 text-cyan-100'
+                              : 'bg-orange-500/15 border-orange-400/50 text-orange-100'
+                          : 'bg-sky-500/15 border-sky-400/45 text-sky-100'
+                      }`}
+                    >
+                      <span className="font-mono font-extrabold text-white text-xs">
+                        {aimAnalysis.fraction.cutAngleDeg.toFixed(1)}°
+                      </span>
+                      {activeAimSys !== 'ghost' && activeEdgeInfo && (
+                        <>
+                          <span className="w-px h-3 bg-white/20" />
+                          <span
+                            className={`text-xs font-extrabold ${
+                              activeEdgeInfo.targetZone === 'cueball'
+                                ? 'text-pink-300'
+                                : activeEdgeInfo.targetZone === 'contact'
+                                  ? 'text-cyan-300'
+                                  : 'text-orange-300'
+                            }`}
+                          >
+                            S{activeEdgeInfo.stage}
+                          </span>
+                        </>
+                      )}
+                    </div>
 
-                  {(trainingMode === 'learn' ||
-                    (trainingMode === 'quiz' && quizGuess !== null)) && (
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {/* Mobile Overlay Dropdown (Off / Shaft / Ghost / Both) */}
-                      <div className="relative">
+                    {(trainingMode === 'learn' ||
+                      (trainingMode === 'quiz' && quizGuess !== null)) && (
+                      <div className="relative shrink-0">
                         <button
                           type="button"
                           onClick={() => {
                             setOverlayMenuOpen((v) => !v);
                             setModeMenuOpen(false);
                           }}
-                          className={`h-7 flex items-center gap-1 px-2.5 rounded-full border text-xs font-bold leading-none transition ${
+                          className={`h-7 flex items-center gap-1 px-2.5 rounded-r-full rounded-l-none border text-xs font-bold leading-none transition ${
                             !showGhostBall
                               ? 'bg-slate-800 border-slate-600 text-slate-200'
                               : activeAimSys === 'ghost'
@@ -2048,18 +2051,21 @@ export function App() {
                           </>
                         )}
                       </div>
+                    )}
+                  </div>
 
-                      {/* Align Icon-Only Button */}
-                      <button
-                        type="button"
-                        onClick={() => handleSnapToGhost(true)}
-                        className="w-7 h-7 rounded-full bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/50 text-sky-200 flex items-center justify-center transition"
-                        title="Align to true pocket line (incl. Throw & Squirt)"
-                        aria-label="Align to pocket line"
-                      >
-                        <Crosshair className="w-4 h-4" />
-                      </button>
-                    </div>
+                  {/* Align Icon-Only Button */}
+                  {(trainingMode === 'learn' ||
+                    (trainingMode === 'quiz' && quizGuess !== null)) && (
+                    <button
+                      type="button"
+                      onClick={() => handleSnapToGhost(true)}
+                      className="w-7 h-7 rounded-full bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/50 text-sky-200 flex items-center justify-center shrink-0 transition"
+                      title="Align to true pocket line (incl. Throw & Squirt)"
+                      aria-label="Align to pocket line"
+                    >
+                      <Crosshair className="w-4 h-4" />
+                    </button>
                   )}
                 </div>
 
@@ -2293,17 +2299,17 @@ export function App() {
                     setAngleLabSide(nextSide);
                     applyAngleLab(angleLabCorner, angleLabDeg, nextSide);
                   }}
-                  className="h-8 flex items-center gap-1.5 px-2.5 rounded-full bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/50 text-sky-100 text-xs font-bold shrink-0 transition"
+                  className="h-8 px-3 rounded-full bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/50 text-sky-100 text-xs font-bold shrink-0 transition"
                   title="Mirror Left Cut ↔ Right Cut instantly"
                 >
-                  <FlipHorizontal2 className="w-3.5 h-3.5" />
-                  <span>{angleLabSide === 'left' ? 'Left Cut' : 'Right Cut'}</span>
+                  {angleLabSide === 'left' ? 'Left Cut' : 'Right Cut'}
                 </button>
               </div>
 
               <div className="grid grid-cols-4 gap-1">
                 {CORNER_POCKET_META.map((c) => {
                   const mobileLabel = c.shortLabel
+                    .replace(/^[↖↗↙↘]\s*/, '')
                     .replace('Foot-Left', 'Foot-L')
                     .replace('Foot-Right', 'Foot-R')
                     .replace('Head-Left', 'Head-L')
@@ -2355,11 +2361,10 @@ export function App() {
                   setAngleLabSide(nextSide);
                   applyAngleLab(angleLabCorner, angleLabDeg, nextSide);
                 }}
-                className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/50 text-sky-200 font-bold transition"
+                className="px-2.5 py-0.5 rounded-full bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/50 text-sky-200 font-bold transition"
                 title="Mirror Left Cut ↔ Right Cut instantly"
               >
-                <FlipHorizontal2 className="w-3.5 h-3.5" />
-                <span>{angleLabSide === 'left' ? 'Left Cut' : 'Right Cut'}</span>
+                {angleLabSide === 'left' ? 'Left Cut' : 'Right Cut'}
               </button>
               <div className="flex items-center rounded-full bg-slate-900 border border-slate-700 p-0.5">
                 {CORNER_POCKET_META.map((c) => (
@@ -2376,7 +2381,7 @@ export function App() {
                         : 'text-slate-400 hover:text-white'
                     }`}
                   >
-                    {c.shortLabel}
+                    {c.shortLabel.replace(/^[↖↗↙↘]\s*/, '')}
                   </button>
                 ))}
               </div>

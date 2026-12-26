@@ -2278,7 +2278,7 @@ export function App() {
       )}
 
       {/* BOTTOM CONTROL DOCK */}
-      <div className="pointer-events-none absolute bottom-0 left-0 right-0 z-20 p-2.5 sm:p-4 flex flex-col items-center gap-2">
+      <div className="pointer-events-none absolute bottom-4 sm:bottom-0 left-0 right-0 z-20 px-2.5 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4 flex flex-col items-center gap-2">
         {/* STAGE QUIZ STRIP (Docked at bottom — stays visible even after pocketing the object ball!) */}
         {trainingMode === 'quiz' && !editMode && !isSimulating && (
           <div className="pointer-events-auto w-full max-w-4xl">
@@ -2592,10 +2592,11 @@ export function App() {
                   type="button"
                   onClick={handleShoot}
                   disabled={isSimulating || editMode}
-                  className="px-3 sm:px-4 py-1.5 sm:py-2 rounded-full bg-emerald-400 hover:bg-emerald-300 active:scale-95 disabled:opacity-40 text-slate-950 text-xs sm:text-sm font-extrabold flex items-center gap-1 sm:gap-1.5 shadow-[0_0_20px_rgba(52,211,153,0.35)] transition"
+                  title="Shoot (Space)"
+                  aria-label="Shoot"
+                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-emerald-400 hover:bg-emerald-300 active:scale-95 disabled:opacity-40 text-slate-950 flex items-center justify-center shadow-[0_0_20px_rgba(52,211,153,0.4)] transition shrink-0"
                 >
-                  <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-current" />
-                  <span>Shoot</span>
+                  <Play className="w-4 h-4 sm:w-4.5 sm:h-4.5 fill-current translate-x-[1px]" />
                 </button>
               </div>
             </div>

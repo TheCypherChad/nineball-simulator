@@ -926,7 +926,7 @@ export function App() {
           positionZone: rs.profile.showPositionZone ? rs.positionZone : null,
           aimAnalysis: rs.aimAnalysis,
           blindEvaluation: rs.blindEval,
-          lastShotEvents: rs.lastShotEvents,
+          lastShotEvents: rs.profile.showShotTraces ? rs.lastShotEvents : null,
           isSimulating: simRunningRef.current || anim.phase !== 'idle',
           editMode: rs.editMode,
           aimZoom: rs.aimZoom,

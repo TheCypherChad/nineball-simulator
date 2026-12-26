@@ -64,7 +64,13 @@ export function loadProfile(): PlayerProfile {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.profile);
     if (!raw) return { ...DEFAULT_PLAYER_PROFILE };
-    const merged = { ...DEFAULT_PLAYER_PROFILE, ...JSON.parse(raw) };
+    const parsed = JSON.parse(raw) as Partial<PlayerProfile>;
+    const merged: PlayerProfile = { ...DEFAULT_PLAYER_PROFILE, ...parsed };
+    // One-time migration for older saved profiles: hide green leave zone & post-shot traces by default
+    if (parsed.showShotTraces === undefined) {
+      merged.showPositionZone = false;
+      merged.showShotTraces = false;
+    }
     if (
       merged.aimingSystem !== 'svb' &&
       merged.aimingSystem !== 'ghost' &&

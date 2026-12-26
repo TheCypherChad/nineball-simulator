@@ -123,6 +123,7 @@ export interface PlayerProfile {
   aimingSystem: AimingSystem; // 'svb' (Edge of Shaft / Cue Ball), 'ghost', or 'both'
   showCuePathPreview: boolean; // Full cue-ball deflection/spin path preview
   showPositionZone: boolean; // Green 9-Ball target leave zone on cloth
+  showShotTraces: boolean; // Post-shot cue & object ball path traces on cloth
   soundEnabled: boolean; // Realistic Web Audio billiard acoustics
 }
 
@@ -140,7 +141,8 @@ export const DEFAULT_PLAYER_PROFILE: PlayerProfile = {
   showShaftGuides: false,
   aimingSystem: 'svb',
   showCuePathPreview: true,
-  showPositionZone: true,
+  showPositionZone: false,
+  showShotTraces: false,
   soundEnabled: true,
 };
 

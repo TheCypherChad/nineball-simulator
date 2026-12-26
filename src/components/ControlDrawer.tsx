@@ -852,6 +852,11 @@ export const ControlDrawer: React.FC<ControlDrawerProps> = ({
                       sub: 'Trains target cue-ball position after pocketing',
                     },
                     {
+                      key: 'showShotTraces',
+                      label: 'Post-Shot Trace Lines',
+                      sub: 'Draws cue & object ball paths on the cloth after each shot',
+                    },
+                    {
                       key: 'showMeaslesDots',
                       label: 'Red Spin Dots (Aramith Pro-Cup)',
                       sub: 'Makes topspin, backspin & english clearly visible',

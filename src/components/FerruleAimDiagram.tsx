@@ -6,6 +6,7 @@ interface FerruleAimDiagramProps {
   cutDirection: 'straight' | 'left' | 'right';
   cutAngleDeg: number;
   ballColor: string;
+  className?: string;
 }
 
 /**
@@ -17,6 +18,7 @@ export const FerruleAimDiagram: React.FC<FerruleAimDiagramProps> = ({
   cutDirection,
   cutAngleDeg,
   ballColor,
+  className,
 }) => {
   // ViewBox: 84 x 40, Object Ball centered at (42, 15) with R = 11.5
   const cx = 42;
@@ -76,7 +78,10 @@ export const FerruleAimDiagram: React.FC<FerruleAimDiagramProps> = ({
   return (
     <svg
       viewBox="0 0 84 40"
-      className="w-[74px] h-[35px] shrink-0 rounded-lg bg-slate-900/95 border border-slate-700/80"
+      className={
+        className ??
+        'w-[74px] h-[35px] shrink-0 rounded-lg bg-slate-900/95 border border-slate-700/80'
+      }
       aria-label={svb.compactCue}
     >
       {/* Subtle table cloth horizon */}

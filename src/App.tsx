@@ -1901,14 +1901,180 @@ export function App() {
           </div>
         </div>
 
-        {/* LIVE AIMING TELEMETRY PILL (Compact 2-Part Badge + Dropdown on mobile, 3-Point Bar on desktop!) */}
+        {/* LIVE AIMING TELEMETRY HUD (Structured 2-Column Card on Mobile, Sleek 1-Row Pill on Desktop) */}
         {!hideTelemetry && aimAnalysis && !editMode && (
-          <div className="flex justify-center">
+          <div className="flex justify-center w-full">
+            {/* MOBILE (<sm): Structured 2-Column HUD Card with large 116x56 Shaft+Ball diagram */}
             <div
-              className="pointer-events-auto flex flex-wrap items-center justify-center gap-x-2 gap-y-1.5 px-3 py-1.5 rounded-2xl sm:rounded-full bg-slate-950/85 border border-slate-700/75 backdrop-blur-md shadow-xl text-sm sm:text-xs max-w-full"
+              className="pointer-events-auto sm:hidden w-full flex items-center gap-2.5 p-2 rounded-2xl bg-slate-950/90 border border-slate-700/80 backdrop-blur-md shadow-xl"
               title={activeEdgeInfo?.detail || activeTip}
             >
-              <span className="font-mono font-extrabold text-slate-100 text-sm sm:text-xs">
+              {/* Left Column: Big, crystal-clear Shaft + Object Ball diagram */}
+              {activeAimSys !== 'ghost' && activeEdgeInfo && (
+                <FerruleAimDiagram
+                  svb={activeEdgeInfo}
+                  cutDirection={aimAnalysis.fraction.cutDirection}
+                  cutAngleDeg={aimAnalysis.fraction.cutAngleDeg}
+                  ballColor={
+                    BALL_COLORS[aimAnalysis.targetBall.id]?.color ?? '#facc15'
+                  }
+                  className="w-[116px] h-[56px] shrink-0 rounded-xl bg-slate-900/95 border border-slate-700/80"
+                />
+              )}
+
+              {/* Right Column: Top row (Angle + Stage + Overlay Dropdown + Align) & Bottom row (Target Cue) */}
+              <div className="flex-1 min-w-0 flex flex-col justify-between gap-1.5">
+                <div className="flex items-center justify-between gap-1.5">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="font-mono font-extrabold text-white text-sm leading-none">
+                      {aimAnalysis.fraction.cutAngleDeg.toFixed(1)}°
+                    </span>
+                    {activeAimSys !== 'ghost' && activeEdgeInfo && (
+                      <span
+                        className={`text-xs font-extrabold leading-none ${
+                          activeEdgeInfo.targetZone === 'cueball'
+                            ? 'text-pink-300'
+                            : activeEdgeInfo.targetZone === 'contact'
+                              ? 'text-cyan-300'
+                              : 'text-orange-300'
+                        }`}
+                      >
+                        · S{activeEdgeInfo.stage}
+                      </span>
+                    )}
+                  </div>
+
+                  {(trainingMode === 'learn' ||
+                    (trainingMode === 'quiz' && quizGuess !== null)) && (
+                    <div className="flex items-center gap-1 shrink-0">
+                      {/* Mobile Overlay Dropdown (Off / Shaft / Ghost / Both) */}
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOverlayMenuOpen((v) => !v);
+                            setModeMenuOpen(false);
+                          }}
+                          className={`flex items-center gap-1 px-2 py-1 rounded-full border text-xs font-bold leading-none transition ${
+                            !showGhostBall
+                              ? 'bg-slate-800 border-slate-600 text-slate-200'
+                              : activeAimSys === 'ghost'
+                                ? 'bg-sky-400 border-sky-300 text-slate-950'
+                                : 'bg-orange-400 border-orange-300 text-slate-950'
+                          }`}
+                        >
+                          <span>
+                            {!showGhostBall
+                              ? 'Off'
+                              : activeAimSys === 'svb'
+                                ? 'Shaft'
+                                : activeAimSys === 'ghost'
+                                  ? 'Ghost'
+                                  : 'Both'}
+                          </span>
+                          <ChevronDown
+                            className={`w-3.5 h-3.5 transition-transform ${overlayMenuOpen ? 'rotate-180' : ''}`}
+                          />
+                        </button>
+
+                        {overlayMenuOpen && (
+                          <>
+                            <div
+                              className="fixed inset-0 z-30"
+                              onClick={() => setOverlayMenuOpen(false)}
+                            />
+                            <div className="absolute right-0 top-full mt-1.5 z-40 w-44 rounded-2xl bg-slate-950/95 border border-slate-700/80 backdrop-blur-xl shadow-2xl p-1.5 flex flex-col gap-0.5">
+                              {trainingMode === 'learn' && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setShowGhostBall(false);
+                                    setOverlayMenuOpen(false);
+                                  }}
+                                  className={`flex items-center justify-between px-3 py-2 rounded-xl text-sm font-bold transition ${
+                                    !showGhostBall
+                                      ? 'bg-slate-800 text-white'
+                                      : 'text-slate-300 hover:bg-slate-900'
+                                  }`}
+                                >
+                                  <span>Off</span>
+                                  <span className="text-[11px] font-normal text-slate-400">
+                                    No lines
+                                  </span>
+                                </button>
+                              )}
+                              {(
+                                [
+                                  { id: 'svb', label: 'Shaft', hint: '6-Stage' },
+                                  { id: 'ghost', label: 'Ghost', hint: 'Ghost Ball' },
+                                  { id: 'both', label: 'Both', hint: 'Compare' },
+                                ] as { id: AimingSystem; label: string; hint: string }[]
+                              ).map((opt) => (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setShowGhostBall(true);
+                                    handleUpdateProfile({ aimingSystem: opt.id });
+                                    setOverlayMenuOpen(false);
+                                  }}
+                                  className={`flex items-center justify-between px-3 py-2 rounded-xl text-sm font-bold transition ${
+                                    showGhostBall && activeAimSys === opt.id
+                                      ? 'bg-slate-800 text-white'
+                                      : 'text-slate-300 hover:bg-slate-900'
+                                  }`}
+                                >
+                                  <span>{opt.label}</span>
+                                  <span className="text-[11px] font-normal text-slate-400">
+                                    {opt.hint}
+                                  </span>
+                                </button>
+                              ))}
+                            </div>
+                          </>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handleSnapToGhost(true)}
+                        className="px-2.5 py-1 rounded-full bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/45 text-sky-200 text-xs font-bold leading-none"
+                        title="Snap exactly to the true pocket line (incl. Throw & Squirt)"
+                      >
+                        Align
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Bottom row: Full-width crisp Target Cue Badge */}
+                {activeAimSys !== 'ghost' && activeEdgeInfo ? (
+                  <div
+                    className={`w-full px-2.5 py-1 rounded-xl border text-xs font-extrabold tracking-tight text-center leading-snug ${
+                      activeEdgeInfo.targetZone === 'cueball'
+                        ? 'bg-pink-500/20 border-pink-400/60 text-pink-100'
+                        : activeEdgeInfo.targetZone === 'contact'
+                          ? 'bg-cyan-500/20 border-cyan-400/60 text-cyan-100'
+                          : 'bg-orange-500/20 border-orange-400/60 text-orange-100'
+                    }`}
+                    title={activeEdgeInfo.detail}
+                  >
+                    {activeEdgeInfo.compactCue}
+                  </div>
+                ) : (
+                  <div className="w-full px-2.5 py-1 rounded-xl bg-sky-500/15 border border-sky-400/40 text-sky-200 text-xs font-bold text-center">
+                    {aimAnalysis.fraction.label} ({aimAnalysis.fraction.overlapPercent}% overlap)
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* DESKTOP (sm+): Sleek 1-Row Telemetry Pill */}
+            <div
+              className="pointer-events-auto hidden sm:flex flex-wrap items-center justify-center gap-x-2 gap-y-1.5 px-3 py-1.5 rounded-full bg-slate-950/85 border border-slate-700/75 backdrop-blur-md shadow-xl text-xs max-w-full"
+              title={activeEdgeInfo?.detail || activeTip}
+            >
+              <span className="font-mono font-extrabold text-slate-100">
                 {aimAnalysis.fraction.cutAngleDeg.toFixed(1)}°
               </span>
 
@@ -1924,7 +2090,7 @@ export function App() {
                     }
                   />
                   <span
-                    className={`px-2.5 sm:px-2 py-0.5 rounded-full border text-xs sm:text-[11px] font-extrabold tracking-tight ${
+                    className={`px-2 py-0.5 rounded-full border text-[11px] font-extrabold tracking-tight ${
                       activeEdgeInfo.targetZone === 'cueball'
                         ? 'bg-pink-500/20 border-pink-400/60 text-pink-200'
                         : activeEdgeInfo.targetZone === 'contact'
@@ -1936,10 +2102,10 @@ export function App() {
                     {activeEdgeInfo.compactCue}
                   </span>
 
-                  {/* 3-Point Ferrule Bar: Left | Center | Right (Desktop sm+ only to keep mobile HUD sleek!) */}
+                  {/* 3-Point Ferrule Bar: Left | Center | Right */}
                   {activeEdgeInfo.targetZone !== 'cueball' && (
                     <div
-                      className="hidden sm:flex items-center rounded-full bg-slate-900/95 border border-slate-700/80 p-0.5 text-[10px] font-bold"
+                      className="flex items-center rounded-full bg-slate-900/95 border border-slate-700/80 p-0.5 text-[10px] font-bold"
                       title={activeEdgeInfo.detail}
                     >
                       {(
@@ -1973,7 +2139,7 @@ export function App() {
               {activeAimSys === 'ghost' && (
                 <>
                   <span className="text-slate-600">·</span>
-                  <span className="font-bold text-sky-300 text-xs sm:text-xs">
+                  <span className="font-bold text-sky-300">
                     {aimAnalysis.fraction.label} ({aimAnalysis.fraction.overlapPercent}%)
                   </span>
                 </>
@@ -1981,9 +2147,9 @@ export function App() {
 
               {Math.abs(aimAnalysis.throwShiftDeg) >= 0.35 && (
                 <>
-                  <span className="hidden sm:inline text-slate-600">·</span>
+                  <span className="text-slate-600">·</span>
                   <span
-                    className="hidden sm:flex text-amber-300/90 font-medium items-center gap-0.5"
+                    className="flex text-amber-300/90 font-medium items-center gap-0.5"
                     title="Throw & deflection shift included in Align"
                   >
                     <Sparkles className="w-3 h-3" />
@@ -1995,92 +2161,8 @@ export function App() {
 
               {(trainingMode === 'learn' ||
                 (trainingMode === 'quiz' && quizGuess !== null)) && (
-                <div className="flex items-center gap-1.5 sm:gap-1 ml-0.5">
-                  {/* Mobile (<sm): Compact Overlay Dropdown (Off / Shaft / Ghost / Both) */}
-                  <div className="relative sm:hidden">
-                    <button
-                      type="button"
-                      onClick={() => setOverlayMenuOpen((v) => !v)}
-                      className={`flex items-center gap-1 px-2.5 py-1 rounded-full border text-xs font-bold transition ${
-                        !showGhostBall
-                          ? 'bg-slate-800 border-slate-600 text-slate-200'
-                          : activeAimSys === 'ghost'
-                            ? 'bg-sky-400 border-sky-300 text-slate-950'
-                            : 'bg-orange-400 border-orange-300 text-slate-950'
-                      }`}
-                    >
-                      <span>
-                        {!showGhostBall
-                          ? 'Off'
-                          : activeAimSys === 'svb'
-                            ? 'Shaft'
-                            : activeAimSys === 'ghost'
-                              ? 'Ghost'
-                              : 'Both'}
-                      </span>
-                      <ChevronDown
-                        className={`w-3.5 h-3.5 transition-transform ${overlayMenuOpen ? 'rotate-180' : ''}`}
-                      />
-                    </button>
-
-                    {overlayMenuOpen && (
-                      <>
-                        <div
-                          className="fixed inset-0 z-30"
-                          onClick={() => setOverlayMenuOpen(false)}
-                        />
-                        <div className="absolute right-0 top-full mt-1.5 z-40 w-40 rounded-2xl bg-slate-950/95 border border-slate-700/80 backdrop-blur-xl shadow-2xl p-1 flex flex-col gap-0.5">
-                          {trainingMode === 'learn' && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setShowGhostBall(false);
-                                setOverlayMenuOpen(false);
-                              }}
-                              className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition ${
-                                !showGhostBall
-                                  ? 'bg-slate-800 text-white'
-                                  : 'text-slate-300 hover:bg-slate-900'
-                              }`}
-                            >
-                              <span>Off</span>
-                              <span className="text-[10px] font-normal text-slate-400">No lines</span>
-                            </button>
-                          )}
-                          {(
-                            [
-                              { id: 'svb', label: 'Shaft', hint: '6-Stage' },
-                              { id: 'ghost', label: 'Ghost', hint: 'Ghost Ball' },
-                              { id: 'both', label: 'Both', hint: 'Compare' },
-                            ] as { id: AimingSystem; label: string; hint: string }[]
-                          ).map((opt) => (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              onClick={() => {
-                                setShowGhostBall(true);
-                                handleUpdateProfile({ aimingSystem: opt.id });
-                                setOverlayMenuOpen(false);
-                              }}
-                              className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition ${
-                                showGhostBall && activeAimSys === opt.id
-                                  ? 'bg-slate-800 text-white'
-                                  : 'text-slate-300 hover:bg-slate-900'
-                              }`}
-                            >
-                              <span>{opt.label}</span>
-                              <span className="text-[10px] font-normal text-slate-400">
-                                {opt.hint}
-                              </span>
-                            </button>
-                          ))}
-                        </div>
-                      </>
-                    )}
-                  </div>
-
-                  {/* Desktop (sm+): Inline Off | Shaft | Ghost | Both Pills */}
-                  <div className="hidden sm:flex items-center rounded-full bg-slate-900/90 border border-slate-700/80 p-0.5">
+                <div className="flex items-center gap-1 ml-0.5">
+                  <div className="flex items-center rounded-full bg-slate-900/90 border border-slate-700/80 p-0.5">
                     {trainingMode === 'learn' && (
                       <button
                         type="button"
@@ -2125,7 +2207,7 @@ export function App() {
                   <button
                     type="button"
                     onClick={() => handleSnapToGhost(true)}
-                    className="px-2.5 sm:px-2 py-1 sm:py-0.5 rounded-full bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/40 text-sky-200 text-xs sm:text-[10px] font-bold sm:font-semibold"
+                    className="px-2 py-0.5 rounded-full bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/40 text-sky-200 text-[10px] font-semibold"
                     title="Snap exactly to the true pocket line (incl. Throw & Squirt)"
                   >
                     Align

@@ -2278,7 +2278,7 @@ export function App() {
                     </span>
                   )}
                 </div>
-                <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+                <div className="grid grid-cols-2 sm:grid-cols-6 gap-1.5">
                   {SVB_STAGE_META.map((m) => {
                     const dirLabels = getStageLabelsForDirection(
                       m.stage,
@@ -2297,7 +2297,7 @@ export function App() {
                               : 'bg-orange-500/10 hover:bg-orange-500/25 border-orange-400/40'
                         }`}
                       >
-                        <div className="text-[10px] sm:text-[11px] font-extrabold text-white leading-tight truncate">
+                        <div className="text-[11px] font-extrabold text-white leading-tight">
                           {dirLabels.compactLabel}
                         </div>
                         <div className="flex items-center justify-between gap-1 mt-0.5">
@@ -2366,140 +2366,142 @@ export function App() {
           </div>
         )}
 
-        <div className="pointer-events-auto w-full max-w-5xl flex flex-wrap items-center justify-between gap-2">
-          {/* Left: Zoom, Place Balls, Reset, 0.25x Replay */}
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setAimZoom((v) => !v)}
-              className={`p-2 sm:px-3 sm:py-2 rounded-full border backdrop-blur-md text-xs font-semibold flex items-center gap-1.5 shadow-lg transition ${
-                aimZoom
-                  ? 'bg-sky-400 border-sky-300 text-slate-950'
-                  : 'bg-slate-950/80 border-slate-700/70 text-slate-200 hover:bg-slate-900'
-              }`}
-              title="Toggle ferrule-to-object-ball optical zoom (Key Z)"
-            >
-              <ZoomIn className="w-4 h-4" />
-              <span className="hidden sm:inline">Zoom</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                const next = !editMode;
-                setEditMode(next);
-                if (next) setCameraMode('topdown');
-              }}
-              className={`p-2 sm:px-3 sm:py-2 rounded-full border backdrop-blur-md text-xs font-semibold flex items-center gap-1.5 shadow-lg transition ${
-                editMode
-                  ? 'bg-amber-400 border-amber-300 text-slate-950'
-                  : 'bg-slate-950/80 border-slate-700/70 text-slate-200 hover:bg-slate-900'
-              }`}
-              title="Move balls freely on the table"
-            >
-              <Move className="w-4 h-4" />
-              <span className="hidden sm:inline">Place</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleResetShot}
-              className="p-2 sm:px-3 sm:py-2 rounded-full bg-slate-950/80 hover:bg-slate-900 border border-slate-700/70 backdrop-blur-md text-xs font-semibold text-slate-200 flex items-center gap-1.5 shadow-lg transition"
-              title="Reset shot (Key R)"
-            >
-              <RotateCcw className="w-4 h-4" />
-              <span className="hidden sm:inline">Reset</span>
-            </button>
-
-            {hasReplay && !isSimulating && (
+        {!(trainingMode === 'quiz' && quizGuess === null && !editMode && !isSimulating) && (
+          <div className="pointer-events-auto w-full max-w-5xl flex flex-wrap items-center justify-between gap-2">
+            {/* Left: Zoom, Place Balls, Reset, 0.25x Replay */}
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={handleSlowMoReplay}
-                className="p-2 sm:px-3 sm:py-2 rounded-full bg-violet-500/25 hover:bg-violet-500/40 border border-violet-400/50 backdrop-blur-md text-xs font-semibold text-violet-200 flex items-center gap-1 shadow-lg transition"
-                title="Watch last shot in 0.25× slow motion"
+                onClick={() => setAimZoom((v) => !v)}
+                className={`p-2 sm:px-3 sm:py-2 rounded-full border backdrop-blur-md text-xs font-semibold flex items-center gap-1.5 shadow-lg transition ${
+                  aimZoom
+                    ? 'bg-sky-400 border-sky-300 text-slate-950'
+                    : 'bg-slate-950/80 border-slate-700/70 text-slate-200 hover:bg-slate-900'
+                }`}
+                title="Toggle ferrule-to-object-ball optical zoom (Key Z)"
               >
-                <Rewind className="w-4 h-4" />
-                <span className="hidden sm:inline">0.25×</span>
+                <ZoomIn className="w-4 h-4" />
+                <span className="hidden sm:inline">Zoom</span>
               </button>
-            )}
-          </div>
 
-          {/* Center: Ultrafine Micrometer Aim Wheel */}
-          <FineAimWheel
-            disabled={isSimulating || editMode}
-            onAimDelta={(delta) => {
-              setAimAngle((prev) => normalizeAngle(prev + delta));
-              setBlindEval(null);
-              setLastShotEvents(null);
-            }}
-          />
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !editMode;
+                  setEditMode(next);
+                  if (next) setCameraMode('topdown');
+                }}
+                className={`p-2 sm:px-3 sm:py-2 rounded-full border backdrop-blur-md text-xs font-semibold flex items-center gap-1.5 shadow-lg transition ${
+                  editMode
+                    ? 'bg-amber-400 border-amber-300 text-slate-950'
+                    : 'bg-slate-950/80 border-slate-700/70 text-slate-200 hover:bg-slate-900'
+                }`}
+                title="Move balls freely on the table"
+              >
+                <Move className="w-4 h-4" />
+                <span className="hidden sm:inline">Place</span>
+              </button>
 
-          {/* Right: Speed Slider, Cue Ball Spin Button, Reveal/Shoot Button */}
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-950/80 border border-slate-700/70 backdrop-blur-md shadow-lg">
-              <div className="flex flex-col leading-none">
-                <span className="text-[9px] uppercase tracking-wider text-slate-400">
-                  {speedLabel}
-                </span>
-                <span className="text-[11px] font-mono font-bold text-sky-300">
-                  {shotSpeed.toFixed(1)}
-                </span>
-              </div>
-              <input
-                type="range"
-                min={0.5}
-                max={5.5}
-                step={0.1}
-                value={shotSpeed}
-                onChange={(e) => setShotSpeed(Number(e.target.value))}
-                className="w-16 sm:w-24"
-                title="Shot speed in m/s (Up/Down Arrow)"
-              />
+              <button
+                type="button"
+                onClick={handleResetShot}
+                className="p-2 sm:px-3 sm:py-2 rounded-full bg-slate-950/80 hover:bg-slate-900 border border-slate-700/70 backdrop-blur-md text-xs font-semibold text-slate-200 flex items-center gap-1.5 shadow-lg transition"
+                title="Reset shot (Key R)"
+              >
+                <RotateCcw className="w-4 h-4" />
+                <span className="hidden sm:inline">Reset</span>
+              </button>
+
+              {hasReplay && !isSimulating && (
+                <button
+                  type="button"
+                  onClick={handleSlowMoReplay}
+                  className="p-2 sm:px-3 sm:py-2 rounded-full bg-violet-500/25 hover:bg-violet-500/40 border border-violet-400/50 backdrop-blur-md text-xs font-semibold text-violet-200 flex items-center gap-1 shadow-lg transition"
+                  title="Watch last shot in 0.25× slow motion"
+                >
+                  <Rewind className="w-4 h-4" />
+                  <span className="hidden sm:inline">0.25×</span>
+                </button>
+              )}
             </div>
 
-            {/* Mini Cue Ball Spin Trigger */}
-            <button
-              type="button"
-              onClick={() => setCuePadOpen((v) => !v)}
-              title="Set cue ball tip position & spin"
-              className={`relative w-9 h-9 rounded-full bg-gradient-to-br from-[#faf8f2] to-[#c9c0ad] border-2 shadow-lg flex items-center justify-center transition ${
-                cuePadOpen || Math.hypot(tipX, tipY) > 0.05
-                  ? 'border-sky-400 scale-105'
-                  : 'border-slate-600'
-              }`}
-            >
-              <span
-                className="absolute w-2.5 h-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-sky-600 border border-white"
-                style={{
-                  left: `${50 + tipX * 32}%`,
-                  top: `${50 - tipY * 32}%`,
-                }}
-              />
-            </button>
+            {/* Center: Ultrafine Micrometer Aim Wheel */}
+            <FineAimWheel
+              disabled={isSimulating || editMode}
+              onAimDelta={(delta) => {
+                setAimAngle((prev) => normalizeAngle(prev + delta));
+                setBlindEval(null);
+                setLastShotEvents(null);
+              }}
+            />
 
-            {(trainingMode === 'blind' || trainingMode === 'guided') && !blindEval && (
+            {/* Right: Speed Slider, Cue Ball Spin Button, Reveal/Shoot Button */}
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-950/80 border border-slate-700/70 backdrop-blur-md shadow-lg">
+                <div className="flex flex-col leading-none">
+                  <span className="text-[9px] uppercase tracking-wider text-slate-400">
+                    {speedLabel}
+                  </span>
+                  <span className="text-[11px] font-mono font-bold text-sky-300">
+                    {shotSpeed.toFixed(1)}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={0.5}
+                  max={5.5}
+                  step={0.1}
+                  value={shotSpeed}
+                  onChange={(e) => setShotSpeed(Number(e.target.value))}
+                  className="w-16 sm:w-24"
+                  title="Shot speed in m/s (Up/Down Arrow)"
+                />
+              </div>
+
+              {/* Mini Cue Ball Spin Trigger */}
               <button
                 type="button"
-                onClick={handleRevealBlind}
-                disabled={isSimulating || editMode}
-                className="px-3 py-2 rounded-full bg-amber-400 hover:bg-amber-300 disabled:opacity-40 text-slate-950 text-xs font-bold flex items-center gap-1 shadow-lg transition"
+                onClick={() => setCuePadOpen((v) => !v)}
+                title="Set cue ball tip position & spin"
+                className={`relative w-9 h-9 rounded-full bg-gradient-to-br from-[#faf8f2] to-[#c9c0ad] border-2 shadow-lg flex items-center justify-center transition ${
+                  cuePadOpen || Math.hypot(tipX, tipY) > 0.05
+                    ? 'border-sky-400 scale-105'
+                    : 'border-slate-600'
+                }`}
               >
-                <Crosshair className="w-4 h-4" />
-                <span>Check</span>
+                <span
+                  className="absolute w-2.5 h-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-sky-600 border border-white"
+                  style={{
+                    left: `${50 + tipX * 32}%`,
+                    top: `${50 - tipY * 32}%`,
+                  }}
+                />
               </button>
-            )}
 
-            <button
-              type="button"
-              onClick={handleShoot}
-              disabled={isSimulating || editMode}
-              className="px-4 py-2 rounded-full bg-emerald-400 hover:bg-emerald-300 active:scale-95 disabled:opacity-40 text-slate-950 text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shadow-[0_0_20px_rgba(52,211,153,0.35)] transition"
-            >
-              <Play className="w-4 h-4 fill-current" />
-              <span>Shoot</span>
-            </button>
+              {(trainingMode === 'blind' || trainingMode === 'guided') && !blindEval && (
+                <button
+                  type="button"
+                  onClick={handleRevealBlind}
+                  disabled={isSimulating || editMode}
+                  className="px-3 py-2 rounded-full bg-amber-400 hover:bg-amber-300 disabled:opacity-40 text-slate-950 text-xs font-bold flex items-center gap-1 shadow-lg transition"
+                >
+                  <Crosshair className="w-4 h-4" />
+                  <span>Check</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={handleShoot}
+                disabled={isSimulating || editMode}
+                className="px-4 py-2 rounded-full bg-emerald-400 hover:bg-emerald-300 active:scale-95 disabled:opacity-40 text-slate-950 text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shadow-[0_0_20px_rgba(52,211,153,0.35)] transition"
+              >
+                <Play className="w-4 h-4 fill-current" />
+                <span>Shoot</span>
+              </button>
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* SLIDE-OVER DRAWER */}

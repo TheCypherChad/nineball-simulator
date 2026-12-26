@@ -905,7 +905,9 @@ export class SceneManager {
         targetLook.set(lookX, BALL_RADIUS, lookZ);
         targetFov = Math.max(45, state.profile.fovDeg + 5);
       } else {
-        const eyeDist = state.profile.eyeDistanceBehindCueBallCm / 100;
+        const isPortrait = (this.camera.aspect || 1.5) < 0.85;
+        const eyeDist =
+          state.profile.eyeDistanceBehindCueBallCm / 100 + (isPortrait ? 0.12 : 0);
         const cueLiftAtEye =
           Math.sin(this.effectiveCueElevationRad) * Math.min(eyeDist, 0.52);
         const eyeH = BALL_RADIUS + cueLiftAtEye + state.profile.eyeHeightAboveCueCm / 100;
@@ -928,24 +930,32 @@ export class SceneManager {
         if (state.aimZoom) {
           // Crisp optical ferrule-to-object-ball zoom along the exact same sightline (zero parallax shift!)
           targetFov = Math.max(17, Math.round(state.profile.fovDeg * 0.48));
+        } else if (isPortrait) {
+          targetFov = Math.min(54, state.profile.fovDeg + 6);
         }
       }
     } else if (state.cameraMode === 'standing') {
-      const standH = standingEyeHeightAboveSlate(state.profile.heightCm);
+      const isPortrait = (this.camera.aspect || 1.5) < 0.85;
+      const standH =
+        standingEyeHeightAboveSlate(state.profile.heightCm) * (isPortrait ? 0.94 : 1);
       const standAngle = state.aimAngle + this.standingOrbitYaw;
       const sdx = Math.cos(standAngle);
       const sdz = Math.sin(standAngle);
-      const standDist = 0.88;
+      const standDist = isPortrait ? 1.08 : 0.88;
 
       targetPos.set(cue.x - sdx * standDist, standH, cue.z - sdz * standDist);
+      const cueWeight = isPortrait ? 0.48 : 0.35;
+      const objWeight = 1 - cueWeight;
       const focusX = state.aimAnalysis
-        ? cue.x * 0.35 + state.aimAnalysis.targetBall.x * 0.65
+        ? cue.x * cueWeight + state.aimAnalysis.targetBall.x * objWeight
         : 0;
       const focusZ = state.aimAnalysis
-        ? cue.z * 0.35 + state.aimAnalysis.targetBall.z * 0.65
+        ? cue.z * cueWeight + state.aimAnalysis.targetBall.z * objWeight
         : 0;
       targetLook.set(focusX, BALL_RADIUS, focusZ);
-      targetFov = Math.max(44, state.profile.fovDeg + 4);
+      targetFov = isPortrait
+        ? Math.max(50, state.profile.fovDeg + 10)
+        : Math.max(44, state.profile.fovDeg + 4);
     } else if (state.cameraMode === 'contact') {
       // Pro Pre-Shot Contact-Point View: directly behind the Object Ball looking straight
       // through the exact Contact Point & Ghost Ball into the center of the target pocket!

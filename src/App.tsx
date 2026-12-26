@@ -20,7 +20,6 @@ import {
   BALL_RADIUS,
   CameraMode,
   PlayerProfile,
-  TableSize,
   TrainingMode,
 } from './physics/constants';
 import { buildTableGeometry, PocketId } from './physics/geometry';
@@ -1682,24 +1681,6 @@ export function App() {
                 </button>
               ))}
             </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                const nextSize: TableSize =
-                  tablePrefs.tableSize === '7ft' ? '9ft' : '7ft';
-                const next = { ...tablePrefs, tableSize: nextSize };
-                setTablePrefs(next);
-                saveTablePrefs(next);
-                showToast(
-                  `Table switched: ${nextSize === '7ft' ? '7-ft Barbox' : '9-ft Tournament'}`
-                );
-              }}
-              className="px-2.5 py-1.5 rounded-full bg-slate-950/80 hover:bg-slate-900 border border-slate-700/70 backdrop-blur-md text-[11px] font-bold text-sky-300 shadow-lg transition"
-              title="Quick switch between 7-ft and 9-ft"
-            >
-              {tablePrefs.tableSize}
-            </button>
 
             <button
               type="button"
